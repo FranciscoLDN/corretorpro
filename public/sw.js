@@ -1,4 +1,4 @@
-const CACHE = 'imobpro-2026-12-14-03-logo';
+const CACHE = 'imobpro-2026-12-14-04-layout-desktop';
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'])).then(() => self.skipWaiting()));
 });
