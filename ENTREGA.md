@@ -1,6 +1,16 @@
-# Entrega — CRM corretor imobiliário gratuito
+# Entrega — ImobPro CRM
 
-Protótipo local criado em `~/workspace/crm-corretor`, sem publicar.
+Atualização local em `~/workspace/crm-corretor`, **sem publicar esta alteração**.
+
+## Nome e logo
+
+- Produto renomeado para **ImobPro CRM** na interface, título da página, notificações, nomes de arquivos exportados, manifesto PWA, README e nesta entrega.
+- Novo logo profissional: casa geométrica branca, telhado e porta dourados, sobre fundo azul-marinho com acabamento em degradê.
+- Nome no topo como **ImobPro**, com “Pro” em dourado e subtítulo “CRM imobiliário gratuito”.
+- Ícones atualizados em SVG, PNG 192×192 e PNG 512×512 para favicon, Apple touch icon, instalação PWA e notificações.
+- Service worker atualizado para `imobpro-2026-12-14-03-logo`, para limpar o cache visual anterior após a publicação.
+- Pasta técnica `crm-corretor` e repositório técnico atual foram mantidos por ora.
+- As chaves locais antigas de armazenamento foram preservadas para não apagar dados já cadastrados no aparelho.
 
 ## Incluído
 
@@ -19,6 +29,10 @@ Protótipo local criado em `~/workspace/crm-corretor`, sem publicar.
 - `npm run build`: compilou com sucesso.
 - Pacote: `~/workspace/crm-corretor.zip`, sem `node_modules` e sem `dist`.
 
+## Publicação pendente
+
+Copiar o conteúdo da pasta `crm-corretor` do pacote por cima da pasta clonada do repositório atual, fazer commit e Push origin. Não foi publicado nesta entrega.
+
 ## Não incluído nesta fase
 
-- Publicação, login, nuvem, sincronização entre aparelhos, push por servidor, loja de aplicativos e cobrança.
+- Login, nuvem, sincronização entre aparelhos, push por servidor, loja de aplicativos e cobrança.

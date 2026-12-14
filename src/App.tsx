@@ -62,8 +62,8 @@ export default function App() {
     localStorage.setItem(key, '1');
     const body = `${overdueTasks.length} tarefa(s) atrasada(s) e ${todayTasks.length} para hoje.`;
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.ready.then((reg) => reg.showNotification('CorretorPro: pendências de hoje', { body, icon: './icon-192.png' })).catch(() => new Notification('CorretorPro', { body }));
-    } else new Notification('CorretorPro', { body });
+      navigator.serviceWorker.ready.then((reg) => reg.showNotification('ImobPro: pendências de hoje', { body, icon: './icon-192.png' })).catch(() => new Notification('ImobPro', { body }));
+    } else new Notification('ImobPro', { body });
   }, [alertCount, overdueTasks.length, todayTasks.length, today]);
 
   const leadName = (id: string) => data.leads.find((l) => l.id === id)?.name || 'Sem lead';
@@ -110,7 +110,7 @@ export default function App() {
   function exportCsv() {
     const rows = [['Nome', 'Telefone', 'Etapa', 'Interesse', 'Imóvel', 'Orçamento', 'Próxima ação', 'Data', 'Comissão prevista'],
       ...data.leads.map((l) => [l.name, l.phone, l.stage, l.interest, propertyTitle(l.propertyId), l.budget, l.nextAction, l.nextDate, commissionForLead(l, data.properties).value])];
-    download('leads-corretorpro.csv', '\uFEFF' + rows.map((r) => r.map(csvCell).join(';')).join('\n'), 'text/csv;charset=utf-8');
+    download('leads-imobpro.csv', '\uFEFF' + rows.map((r) => r.map(csvCell).join(';')).join('\n'), 'text/csv;charset=utf-8');
   }
   async function importBackup(file: File) {
     try {
@@ -140,7 +140,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand"><img src="./icon.svg" alt="" /><div><strong>CorretorPro</strong><span>CRM gratuito do corretor</span></div></div>
+        <div className="brand"><img src="./icon.svg" alt="Logo ImobPro" /><div className="brand-copy"><strong>Imob<span className="brand-pro">Pro</span></strong><span>CRM imobiliário gratuito</span></div></div>
         <div className="top-actions">
           <button className="ghost" onClick={installApp}>Instalar app</button>
           <button className="ghost" onClick={enableNotifications}>Notificações</button>
@@ -276,7 +276,7 @@ export default function App() {
             <div className="grid two">
               <div className="card"><h2>Seu nome na mensagem</h2><label>Nome do corretor<input value={data.brokerName} onChange={(e) => setData({ ...data, brokerName: e.target.value })} placeholder="Ex.: Francisco Leite" /></label><p className="muted">Aparece no final da mensagem pronta do WhatsApp.</p></div>
               <div className="card"><h2>Backup</h2><p>Os dados ficam salvos neste navegador/aparelho. Exporte o backup com frequência e antes de trocar de celular.</p>
-                <div className="actions"><button className="primary" onClick={() => download(`backup-corretorpro-${today}.json`, JSON.stringify(data, null, 2))}>Exportar backup</button><button onClick={() => fileRef.current?.click()}>Importar backup</button><button onClick={exportCsv}>Exportar leads CSV</button></div>
+                <div className="actions"><button className="primary" onClick={() => download(`backup-imobpro-${today}.json`, JSON.stringify(data, null, 2))}>Exportar backup</button><button onClick={() => fileRef.current?.click()}>Importar backup</button><button onClick={exportCsv}>Exportar leads CSV</button></div>
                 <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importBackup(e.target.files[0])} />
               </div>
               <div className="card"><h2>Instalar como aplicativo</h2><ol><li><b>Android celular/tablet:</b> Chrome → três pontos → Instalar app.</li><li><b>iPhone/iPad:</b> Safari → Compartilhar → Adicionar à Tela de Início.</li><li><b>Computador:</b> Chrome/Edge → ícone de instalar na barra de endereço.</li></ol><button className="primary" onClick={installApp}>Instalar agora</button></div>

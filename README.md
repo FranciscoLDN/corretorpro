@@ -1,4 +1,4 @@
-# CorretorPro CRM — protótipo gratuito
+# ImobPro CRM — protótipo gratuito
 
 CRM local para corretor imobiliário autônomo, instalável como PWA em celular, tablet e computador.
 
