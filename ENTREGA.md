@@ -1,6 +1,21 @@
-# Entrega — ImobPro CRM
+# Entrega — ImobPro do Corretor (gratuito)
 
-Atualização local em `~/workspace/crm-corretor`, **sem publicar esta alteração**.
+## Layout da demonstração aplicado (2026-12-18)
+
+Francisco aprovou a amostra e o layout foi aplicado no sistema real, **sem publicar**:
+
+- Mesmas cores da demonstração ImobPro Imobiliária: navy `#0b1f3a`, verde check `#1fae54`, fundo claro, cartões brancos com borda e sombra.
+- Títulos fortes com barrinha verde, indicadores com faixa colorida no topo (vermelho atrasado, laranja parado, azul neutro, verde comissão), número grande.
+- Menu lateral no computador (marca, abas com selo de alertas, Novo lead/Instalar/Notificações, aviso de dados no aparelho) e menu inferior + topo compacto no celular.
+- Funções mantidas: Hoje/alertas, Leads em funil (arrastar, seletor, WhatsApp por etapa, avançar etapa), Agenda, Imóveis com comissão estimada, Relatório de comissões (CSV, impressão/PDF), Backup JSON exportar/importar com aviso "dados só neste aparelho, sem login e sem nuvem", PWA/offline, notificações.
+- Regra editar/excluir em toda lista: tarefa, lead (Hoje, funil e comissões do relatório) e imóvel têm Editar e Excluir visíveis no cartão, exclusão com confirmação.
+- Ícone do aplicativo atualizado para o check verde sobre navy (SVG + PNG 192/512).
+- **Dados de quem já usa preservados**: mesma chave de armazenamento `corretorpro-crm-v1`, nenhuma regra de comissão alterada (`src/lib.ts` intacto). Testado gravando dado na chave antiga e recarregando.
+- Service worker `imobpro-2026-12-18-05-layout-demonstracao`.
+- Verificação: `npm test` 6/6; `npm run build` ok; Chromium desktop 1280px e celular 390px em todas as abas, sem rolagem lateral; editar abre formulário preenchido e excluir remove (screenshots em `~/workspace/crm-corretor-screenshots/`).
+- Publicação pendente: baixar `crm-corretor.zip`, copiar o **conteúdo** da pasta `crm-corretor` por cima do clone `corretorpro`, commit `ImobPro gratuito no layout da demonstração`, Push origin, aguardar Vercel Ready e validar no aparelho. Link não muda: corretorpro-plum.vercel.app.
+
+---
 
 ## Layout desktop proporcional (2026-12-14)
 

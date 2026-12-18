@@ -93,6 +93,10 @@ export default function App() {
     setData((d) => ({ ...d, properties: d.properties.some((p) => p.id === property.id) ? d.properties.map((p) => p.id === property.id ? property : p) : [property, ...d.properties] }));
     setEditingProperty(null); setNotice('Imóvel salvo.');
   }
+  function deleteLead(id: string) { if (confirm('Excluir este lead?')) { setData((d) => ({ ...d, leads: d.leads.filter((l) => l.id !== id), tasks: d.tasks.map((t) => t.leadId === id ? { ...t, leadId: '' } : t) })); setEditingLead(null); setNotice('Lead excluído.'); } }
+  function deleteTask(id: string) { if (confirm('Excluir esta tarefa?')) { setData((d) => ({ ...d, tasks: d.tasks.filter((t) => t.id !== id) })); setEditingTask(null); setNotice('Tarefa excluída.'); } }
+  function deleteProperty(id: string) { if (confirm('Excluir este imóvel?')) { setData((d) => ({ ...d, properties: d.properties.filter((p) => p.id !== id), leads: d.leads.map((l) => l.propertyId === id ? { ...l, propertyId: '' } : l) })); setEditingProperty(null); setNotice('Imóvel excluído.'); } }
+  const NAV: [Tab, string, string][] = [['hoje', '⌂', 'Hoje'], ['leads', '◎', 'Leads'], ['agenda', '▦', 'Agenda'], ['imoveis', '🏠', 'Imóveis'], ['relatorio', '▥', 'Relatório'], ['backup', '⇩', 'Backup']];
   const newLead = (): Lead => ({ id: uid(), name: '', phone: '', email: '', stage: 'Novo', interest: '', propertyId: '', budget: 0, nextAction: 'Primeiro contato', nextDate: today, notes: '', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), history: [] });
   const newTask = (leadId = ''): Task => ({ id: uid(), title: '', leadId, type: 'Retorno', date: today, time: '09:00', status: 'pendente', notes: '', createdAt: new Date().toISOString(), completedAt: '' });
   const newProperty = (): PropertyItem => ({ id: uid(), title: '', type: 'Apartamento', neighborhood: '', city: '', price: 0, bedrooms: 2, status: 'Disponível', commissionPercent: 5, notes: '', createdAt: new Date().toISOString() });
@@ -139,13 +143,24 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="brand"><img src="./icon.svg" alt="Logo ImobPro" /><div className="brand-copy"><strong>Imob<span className="brand-pro">Pro</span></strong><span>CRM imobiliário gratuito</span></div></div>
-        <div className="top-actions">
+      <aside className="sidebar">
+        <div className="brand"><div className="brand-check" aria-hidden="true">✓</div><div className="brand-copy"><strong>ImobPro</strong><span>do Corretor · Tá ConferidoPro</span></div></div>
+        <nav className="side-nav" aria-label="Principal">
+          {NAV.map(([key, icon, label]) => (
+            <button key={key} className={tab === key ? 'navbtn active' : 'navbtn'} onClick={() => setTab(key)}><span className="ico" aria-hidden="true">{icon}</span>{label}{key === 'hoje' && alertCount > 0 && <b className="badge">{alertCount}</b>}</button>
+          ))}
+        </nav>
+        <div className="side-actions">
+          <button className="primary" onClick={() => setEditingLead(newLead())}>+ Novo lead</button>
           <button className="ghost" onClick={installApp}>Instalar app</button>
           <button className="ghost" onClick={enableNotifications}>Notificações</button>
-          <button className="primary" onClick={() => setEditingLead(newLead())}>+ Novo lead</button>
         </div>
+        <div className="sidefoot">Grátis, sem cadastro.<br />Dados só neste aparelho — faça backup antes de trocar de celular.</div>
+      </aside>
+      <div className="content">
+      <header className="mobile-topbar">
+        <div className="brand"><div className="brand-check" aria-hidden="true">✓</div><div className="brand-copy"><strong>ImobPro</strong><span>do Corretor · Tá ConferidoPro</span></div></div>
+        <button className="primary" onClick={() => setEditingLead(newLead())}>+ Lead</button>
       </header>
 
       {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Fechar">×</button></div>}
@@ -154,29 +169,31 @@ export default function App() {
       <main>
         {tab === 'hoje' && (
           <section>
-            <div className="hero">
-              <div><p className="eyebrow">Tela principal</p><h1>O que ficou para trás?</h1><p>Alertas do dia, retornos vencidos e leads parados em um só lugar.</p></div>
-              <div className="hero-number"><strong>{alertCount}</strong><span>pendências para olhar</span></div>
-            </div>
+            <div className="section-head"><div><h1>O que ficou para trás?</h1><p className="subtitle">Alertas do dia, retornos vencidos e leads parados em um só lugar.</p></div></div>
             <div className="kpis">
-              <button onClick={() => setTab('agenda')}><span>Atrasadas</span><strong className="danger">{overdueTasks.length}</strong><small>tarefas vencidas</small></button>
-              <button onClick={() => setTab('agenda')}><span>Hoje</span><strong>{todayTasks.length}</strong><small>compromissos</small></button>
-              <button onClick={() => { setLeadFilter('parados'); setTab('leads'); }}><span>Leads parados</span><strong>{stoppedLeads.length}</strong><small>3+ dias sem mexer</small></button>
-              <button onClick={() => setTab('relatorio')}><span>Comissão prevista</span><strong>{money(report.commissionForecast)}</strong><small>proposta + negociação</small></button>
+              <button className="kpi kpi-red" onClick={() => setTab('agenda')}><span>Retornos atrasados</span><strong className="danger">{overdueTasks.length}</strong><small>precisam de você hoje</small></button>
+              <button className="kpi kpi-amber" onClick={() => { setLeadFilter('parados'); setTab('leads'); }}><span>Leads parados</span><strong>{stoppedLeads.length}</strong><small>3+ dias sem mexer</small></button>
+              <button className="kpi kpi-blue" onClick={() => { setLeadFilter('abertos'); setTab('leads'); }}><span>Leads ativos</span><strong>{data.leads.filter((l) => isLeadOpen(l)).length}</strong><small>no funil agora</small></button>
+              <button className="kpi kpi-green" onClick={() => setTab('relatorio')}><span>Comissão prevista</span><strong>{money(report.commissionForecast)}</strong><small>em proposta e negociação</small></button>
             </div>
             <div className="grid two">
               <div className="card">
-                <div className="card-head"><h2>Precisa resolver</h2><button onClick={() => setEditingTask(newTask())}>+ Tarefa</button></div>
+                <div className="card-head"><h2>Agenda de hoje</h2><button onClick={() => setEditingTask(newTask())}>+ Tarefa</button></div>
                 {[...overdueTasks, ...todayTasks].length === 0 && <p className="empty">Nada atrasado ou vencendo hoje. Bom trabalho.</p>}
-                {[...overdueTasks, ...todayTasks].map((task) => <TaskRow key={task.id} task={task} leadName={leadName(task.leadId)} today={today} onToggle={() => toggleTask(task)} onEdit={() => setEditingTask(task)} />)}
+                {[...overdueTasks, ...todayTasks].map((task) => <TaskRow key={task.id} task={task} leadName={leadName(task.leadId)} today={today} onToggle={() => toggleTask(task)} onEdit={() => setEditingTask(task)} onDelete={() => deleteTask(task.id)} />)}
               </div>
               <div className="card">
                 <div className="card-head"><h2>Leads que pedem atenção</h2><button onClick={() => setTab('leads')}>Ver todos</button></div>
                 {[...overdueLeads, ...stoppedLeads.filter((l) => !overdueLeads.includes(l)), ...noNext].slice(0, 8).map((lead) => (
-                  <button className="attention" key={lead.id} onClick={() => setEditingLead(lead)}>
-                    <span><strong>{lead.name}</strong><small>{lead.stage} · {lead.nextAction || 'sem próxima ação'} · {formatDate(lead.nextDate)}</small></span>
-                    <b>{isLeadOverdue(lead, today) ? 'Atrasado' : `${leadStoppedDays(lead, today)}d parado`}</b>
-                  </button>
+                  <div className="attention" key={lead.id}>
+                    <div className="attention-main"><span><strong>{lead.name}</strong><small>{lead.stage} · {lead.nextAction || 'sem próxima ação'} · {formatDate(lead.nextDate)}</small></span>
+                    <b>{isLeadOverdue(lead, today) ? 'Atrasado' : `${leadStoppedDays(lead, today)}d parado`}</b></div>
+                    <div className="acts">
+                      {lead.phone && <a className="mini wa" href={whatsappUrl(lead, data.brokerName)} target="_blank" rel="noreferrer">WhatsApp</a>}
+                      <button className="mini" onClick={() => setEditingLead(lead)}>Editar</button>
+                      <button className="mini red" onClick={() => deleteLead(lead.id)}>Excluir</button>
+                    </div>
+                  </div>
                 ))}
                 {overdueLeads.length + stoppedLeads.length + noNext.length === 0 && <p className="empty">Nenhum lead parado ou sem próxima ação.</p>}
               </div>
@@ -186,7 +203,7 @@ export default function App() {
 
         {tab === 'leads' && (
           <section>
-            <div className="section-head"><div><p className="eyebrow">Funil dinâmico</p><h1>Leads</h1></div><button className="primary" onClick={() => setEditingLead(newLead())}>+ Novo lead</button></div>
+            <div className="section-head"><div><h1>Leads</h1><p className="subtitle">Funil do primeiro contato ao fechamento.</p></div><button className="primary" onClick={() => setEditingLead(newLead())}>+ Novo lead</button></div>
             <div className="filters">
               <input placeholder="Buscar nome, telefone, interesse ou imóvel" value={leadSearch} onChange={(e) => setLeadSearch(e.target.value)} />
               {(['todos', 'abertos', 'atrasados', 'parados'] as const).map((f) => <button key={f} className={leadFilter === f ? 'chip active' : 'chip'} onClick={() => setLeadFilter(f)}>{f}</button>)}
@@ -199,8 +216,11 @@ export default function App() {
                     <article className={`lead-card ${isLeadOverdue(lead, today) ? 'overdue' : ''}`} key={lead.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', lead.id)}>
                       <button className="lead-main" onClick={() => setEditingLead(lead)}><strong>{lead.name}</strong><span>{lead.interest || propertyTitle(lead.propertyId) || 'Interesse não informado'}</span><small>{lead.nextAction || 'Sem próxima ação'} · {formatDate(lead.nextDate)}</small><small>{money(lead.budget)} · comissão {money(commissionForLead(lead, data.properties).value)}</small></button>
                       <div className="lead-actions">
-                        <a href={whatsappUrl(lead, data.brokerName)} target="_blank" rel="noreferrer">WhatsApp</a>
-                        <button onClick={() => setEditingTask(newTask(lead.id))}>Agendar</button>
+                        <a className="mini wa" href={whatsappUrl(lead, data.brokerName)} target="_blank" rel="noreferrer">WhatsApp</a>
+                        {lead.stage !== 'Fechado' && lead.stage !== 'Perdido' && <button className="mini green" onClick={() => moveLead(lead, STAGES[STAGES.indexOf(lead.stage) + 1])}>Avançar → {STAGES[STAGES.indexOf(lead.stage) + 1]}</button>}
+                        <button className="mini" onClick={() => setEditingTask(newTask(lead.id))}>Agendar</button>
+                        <button className="mini" onClick={() => setEditingLead(lead)}>Editar</button>
+                        <button className="mini red" onClick={() => deleteLead(lead.id)}>Excluir</button>
                         <select aria-label={`Mover ${lead.name}`} value={lead.stage} onChange={(e) => moveLead(lead, e.target.value as Stage)}>{STAGES.map((s) => <option key={s}>{s}</option>)}</select>
                       </div>
                     </article>
@@ -214,12 +234,12 @@ export default function App() {
 
         {tab === 'agenda' && (
           <section>
-            <div className="section-head"><div><p className="eyebrow">Agenda e retornos</p><h1>Agenda</h1></div><button className="primary" onClick={() => setEditingTask(newTask())}>+ Nova tarefa</button></div>
+            <div className="section-head"><div><h1>Agenda</h1><p className="subtitle">Retornos, visitas e compromissos.</p></div><button className="primary" onClick={() => setEditingTask(newTask())}>+ Nova tarefa</button></div>
             <div className="grid two">
               {agendaGroups.map(([title, tasks]) => (
                 <div className="card" key={title}><h2>{title} <span className="count">{tasks.length}</span></h2>
                   {tasks.length === 0 && <p className="empty">Nada aqui.</p>}
-                  {tasks.map((task) => <TaskRow key={task.id} task={task} leadName={leadName(task.leadId)} today={today} onToggle={() => toggleTask(task)} onEdit={() => setEditingTask(task)} />)}
+                  {tasks.map((task) => <TaskRow key={task.id} task={task} leadName={leadName(task.leadId)} today={today} onToggle={() => toggleTask(task)} onEdit={() => setEditingTask(task)} onDelete={() => deleteTask(task.id)} />)}
                 </div>
               ))}
             </div>
@@ -228,17 +248,20 @@ export default function App() {
 
         {tab === 'imoveis' && (
           <section>
-            <div className="section-head"><div><p className="eyebrow">Carteira</p><h1>Imóveis</h1></div><button className="primary" onClick={() => setEditingProperty(newProperty())}>+ Novo imóvel</button></div>
+            <div className="section-head"><div><h1>Imóveis</h1><p className="subtitle">Sua carteira, com a comissão estimada de cada um.</p></div><button className="primary" onClick={() => setEditingProperty(newProperty())}>+ Novo imóvel</button></div>
             <div className="property-grid">
-              {data.properties.map((property) => (
+              {data.properties.map((property, index) => (
                 <article className="card property" key={property.id}>
-                  <div className="property-top"><span>{property.type}</span><b>{property.status}</b></div>
+                  <div className={`property-photo photo-${index % 3}`} aria-hidden="true">🏠<span className={property.status === 'Disponível' ? 'pill green' : 'pill amber'}>{property.status}</span></div>
+                  <div className="property-body">
+                  <div className="property-top"><span>{property.type}</span></div>
                   <h2>{property.title}</h2><p>{property.neighborhood} · {property.city} · {property.bedrooms} quarto(s)</p>
                   <strong className="price">{money(property.price)}</strong>
                   <p>Comissão {property.commissionPercent}% = {money(property.price * property.commissionPercent / 100)}</p>
                   <p>{data.leads.filter((l) => l.propertyId === property.id).length} lead(s) vinculado(s)</p>
                   {property.notes && <p className="muted">{property.notes}</p>}
-                  <button onClick={() => setEditingProperty(property)}>Editar</button>
+                  <div className="acts"><button className="mini" onClick={() => setEditingProperty(property)}>Editar</button><button className="mini red" onClick={() => deleteProperty(property.id)}>Excluir</button></div>
+                  </div>
                 </article>
               ))}
             </div>
@@ -248,22 +271,22 @@ export default function App() {
 
         {tab === 'relatorio' && (
           <section className="report">
-            <div className="section-head"><div><p className="eyebrow">Resolvido x pendente</p><h1>Relatório</h1></div>
+            <div className="section-head"><div><h1>Relatório</h1><p className="subtitle">Suas comissões e o funil em números. Derivado dos leads e tarefas — para corrigir um número, edite na origem.</p></div>
               <div className="actions"><button onClick={exportCsv}>CSV de leads</button><button className="primary" onClick={() => window.print()}>Imprimir / PDF</button></div>
             </div>
             <div className="filters">{[7, 30, 90].map((d) => <button key={d} className={reportDays === d ? 'chip active' : 'chip'} onClick={() => setReportDays(d)}>{d} dias</button>)}<button className={reportDays === null ? 'chip active' : 'chip'} onClick={() => setReportDays(null)}>Tudo</button></div>
             <div className="kpis">
-              <div><span>Resolvidas</span><strong>{report.resolved.length}</strong><small>tarefas no período</small></div>
-              <div><span>Pendentes</span><strong>{report.pending.length}</strong><small>{report.overdue.length} atrasada(s)</small></div>
-              <div><span>Conversão</span><strong>{report.conversion.toFixed(1)}%</strong><small>{report.closed.length} fechado(s)</small></div>
-              <div><span>Comissão fechada</span><strong>{money(report.commissionClosed)}</strong><small>prevista {money(report.commissionForecast)}</small></div>
+              <div className="kpi kpi-green"><span>Resolvidas</span><strong>{report.resolved.length}</strong><small>tarefas no período</small></div>
+              <div className="kpi kpi-amber"><span>Pendentes</span><strong>{report.pending.length}</strong><small>{report.overdue.length} atrasada(s)</small></div>
+              <div className="kpi kpi-blue"><span>Conversão</span><strong>{report.conversion.toFixed(1)}%</strong><small>{report.closed.length} fechado(s)</small></div>
+              <div className="kpi kpi-green"><span>Comissão fechada</span><strong>{money(report.commissionClosed)}</strong><small>prevista {money(report.commissionForecast)}</small></div>
             </div>
             <div className="grid two">
               <div className="card"><h2>Leads por etapa</h2>{STAGES.map((stage) => <div className="bar-row" key={stage}><span>{stage}</span><div><i style={{ width: `${data.leads.length ? report.byStage[stage] / data.leads.length * 100 : 0}%` }} /></div><b>{report.byStage[stage]}</b></div>)}</div>
-              <div className="card"><h2>Ainda ficou pendente</h2>{report.pending.length === 0 && <p className="empty">Nenhuma pendência no período.</p>}{report.pending.map((task) => <TaskRow key={task.id} task={task} leadName={leadName(task.leadId)} today={today} onToggle={() => toggleTask(task)} onEdit={() => setEditingTask(task)} />)}</div>
-              <div className="card"><h2>Já foi resolvido</h2>{report.resolved.length === 0 && <p className="empty">Nenhuma tarefa resolvida no período.</p>}{report.resolved.map((task) => <TaskRow key={task.id} task={task} leadName={leadName(task.leadId)} today={today} onToggle={() => toggleTask(task)} onEdit={() => setEditingTask(task)} />)}</div>
+              <div className="card"><h2>Ainda ficou pendente</h2>{report.pending.length === 0 && <p className="empty">Nenhuma pendência no período.</p>}{report.pending.map((task) => <TaskRow key={task.id} task={task} leadName={leadName(task.leadId)} today={today} onToggle={() => toggleTask(task)} onEdit={() => setEditingTask(task)} onDelete={() => deleteTask(task.id)} />)}</div>
+              <div className="card"><h2>Já foi resolvido</h2>{report.resolved.length === 0 && <p className="empty">Nenhuma tarefa resolvida no período.</p>}{report.resolved.map((task) => <TaskRow key={task.id} task={task} leadName={leadName(task.leadId)} today={today} onToggle={() => toggleTask(task)} onEdit={() => setEditingTask(task)} onDelete={() => deleteTask(task.id)} />)}</div>
               <div className="card"><h2>Comissões</h2>
-                {[...report.closed, ...report.negotiating].map((lead) => { const c = commissionForLead(lead, data.properties); return <div className="line" key={lead.id}><span><strong>{lead.name}</strong><small>{lead.stage} · {propertyTitle(lead.propertyId) || lead.interest}</small></span><b>{money(c.value)}</b></div>; })}
+                {[...report.closed, ...report.negotiating].map((lead) => { const c = commissionForLead(lead, data.properties); return <div className="line" key={lead.id}><span><strong>{lead.name}</strong><small>{lead.stage} · {propertyTitle(lead.propertyId) || lead.interest}</small></span><span className="line-end"><b>{money(c.value)}</b><button className="mini" onClick={() => setEditingLead(lead)}>Editar lead</button></span></div>; })}
                 {report.closed.length + report.negotiating.length === 0 && <p className="empty">Sem venda fechada ou negociação.</p>}
               </div>
             </div>
@@ -272,7 +295,8 @@ export default function App() {
 
         {tab === 'backup' && (
           <section>
-            <div className="section-head"><div><p className="eyebrow">Dados neste aparelho</p><h1>Backup e instalação</h1></div></div>
+            <div className="section-head"><div><h1>Backup e instalação</h1><p className="subtitle">Grátis, sem cadastro.</p></div></div>
+            <div className="alertbar" role="note"><span aria-hidden="true">⚠</span><p><strong>Dados só neste aparelho, sem login e sem nuvem.</strong> Faça o backup antes de trocar de celular ou limpar o navegador — sem ele, os dados não voltam.</p></div>
             <div className="grid two">
               <div className="card"><h2>Seu nome na mensagem</h2><label>Nome do corretor<input value={data.brokerName} onChange={(e) => setData({ ...data, brokerName: e.target.value })} placeholder="Ex.: Francisco Leite" /></label><p className="muted">Aparece no final da mensagem pronta do WhatsApp.</p></div>
               <div className="card"><h2>Backup</h2><p>Os dados ficam salvos neste navegador/aparelho. Exporte o backup com frequência e antes de trocar de celular.</p>
@@ -287,25 +311,32 @@ export default function App() {
           </section>
         )}
       </main>
+      </div>
 
       <nav className="bottom-nav" aria-label="Principal">
-        {([['hoje', '⌂ Hoje'], ['leads', '◎ Leads'], ['agenda', '▦ Agenda'], ['imoveis', '⌂ Imóveis'], ['relatorio', '▥ Relatório'], ['backup', '⇩ Backup']] as [Tab, string][]).map(([key, label]) => (
-          <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}{key === 'hoje' && alertCount > 0 && <b>{alertCount}</b>}</button>
+        {NAV.map(([key, icon, label]) => (
+          <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><span className="ico" aria-hidden="true">{icon}</span>{label}{key === 'hoje' && alertCount > 0 && <b className="badge">{alertCount}</b>}</button>
         ))}
       </nav>
 
-      {editingLead && <LeadForm lead={editingLead} properties={data.properties} onClose={() => setEditingLead(null)} onSave={saveLead} onDelete={(id) => { if (confirm('Excluir este lead?')) { setData((d) => ({ ...d, leads: d.leads.filter((l) => l.id !== id), tasks: d.tasks.map((t) => t.leadId === id ? { ...t, leadId: '' } : t) })); setEditingLead(null); } }} onSchedule={(lead) => { setEditingLead(null); setEditingTask(newTask(lead.id)); }} brokerName={data.brokerName} />}
-      {editingTask && <TaskForm task={editingTask} leads={data.leads} onClose={() => setEditingTask(null)} onSave={saveTask} onDelete={(id) => { if (confirm('Excluir esta tarefa?')) { setData((d) => ({ ...d, tasks: d.tasks.filter((t) => t.id !== id) })); setEditingTask(null); } }} />}
-      {editingProperty && <PropertyForm property={editingProperty} onClose={() => setEditingProperty(null)} onSave={saveProperty} onDelete={(id) => { if (confirm('Excluir este imóvel?')) { setData((d) => ({ ...d, properties: d.properties.filter((p) => p.id !== id), leads: d.leads.map((l) => l.propertyId === id ? { ...l, propertyId: '' } : l) })); setEditingProperty(null); } }} />}
+      {editingLead && <LeadForm lead={editingLead} properties={data.properties} onClose={() => setEditingLead(null)} onSave={saveLead} onDelete={deleteLead} onSchedule={(lead) => { setEditingLead(null); setEditingTask(newTask(lead.id)); }} brokerName={data.brokerName} />}
+      {editingTask && <TaskForm task={editingTask} leads={data.leads} onClose={() => setEditingTask(null)} onSave={saveTask} onDelete={deleteTask} />}
+      {editingProperty && <PropertyForm property={editingProperty} onClose={() => setEditingProperty(null)} onSave={saveProperty} onDelete={deleteProperty} />}
     </div>
   );
 }
 
-function TaskRow({ task, leadName, today, onToggle, onEdit }: { task: Task; leadName: string; today: string; onToggle: () => void; onEdit: () => void }) {
+function TaskRow({ task, leadName, today, onToggle, onEdit, onDelete }: { task: Task; leadName: string; today: string; onToggle: () => void; onEdit: () => void; onDelete: () => void }) {
   const overdue = isTaskOverdue(task, today);
   return <div className={`task ${overdue ? 'overdue' : ''} ${task.status === 'resolvida' ? 'done' : ''}`}>
-    <button className="check" onClick={onToggle} aria-label={task.status === 'pendente' ? 'Marcar resolvida' : 'Reabrir'}>{task.status === 'resolvida' ? '✓' : ''}</button>
-    <button className="task-main" onClick={onEdit}><strong>{task.title}</strong><span>{task.type} · {leadName} · {formatDate(task.date)} {task.time}</span>{overdue && <b>Atrasada</b>}</button>
+    <div className="task-top">
+      <button className={task.status === 'resolvida' ? 'mini green' : 'mini'} onClick={onToggle}>{task.status === 'resolvida' ? '✓ Feita' : 'Concluir'}</button>
+      <div className="task-main"><strong>{task.title}</strong><span>{task.type} · {leadName} · {formatDate(task.date)} {task.time}{overdue && <b> · atrasada</b>}</span></div>
+    </div>
+    <div className="acts">
+      <button className="mini" onClick={onEdit}>Editar</button>
+      <button className="mini red" onClick={onDelete}>Excluir</button>
+    </div>
   </div>;
 }
 

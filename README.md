@@ -1,6 +1,6 @@
-# ImobPro CRM — protótipo gratuito
+# ImobPro do Corretor — gratuito (Tá ConferidoPro)
 
-CRM local para corretor imobiliário autônomo, instalável como PWA em celular, tablet e computador.
+CRM local para corretor imobiliário autônomo, instalável como PWA em celular, tablet e computador. Layout limpo nas cores da demonstração ImobPro Imobiliária (navy + check verde), menu lateral no computador e menu inferior no celular.
 
 ## O que já funciona
 
