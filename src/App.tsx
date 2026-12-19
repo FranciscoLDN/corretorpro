@@ -2,8 +2,8 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CrmData, Lead, PropertyItem, STAGES, Stage, Task, TaskType,
   addDays, buildReport, commissionForLead, emptyData, formatDate, isLeadOpen,
-  isLeadOverdue, isLeadStopped, isTaskOverdue, isTaskToday, leadStoppedDays,
-  money, seedData, todayKey, uid, validateBackup, whatsappUrl,
+  isLeadOverdue, isLeadStopped, isSeedOnlyData, isTaskOverdue, isTaskToday, leadStoppedDays,
+  money, removeSeedData, seedData, todayKey, uid, validateBackup, whatsappUrl,
 } from './lib';
 
 type Tab = 'hoje' | 'leads' | 'agenda' | 'imoveis' | 'relatorio' | 'backup';
@@ -13,7 +13,12 @@ const TASK_TYPES: TaskType[] = ['Retorno', 'Ligação', 'Visita', 'Reunião', 'D
 function loadData(): CrmData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? validateBackup(JSON.parse(raw)) : seedData();
+    if (!raw) return seedData();
+    const loaded = validateBackup(JSON.parse(raw));
+    // aparelho de antes do aviso: só marca como exemplo se ainda forem
+    // apenas os registros iniciais, sem nenhum dado próprio cadastrado
+    if (loaded.exemplo === undefined && isSeedOnlyData(loaded)) return { ...loaded, exemplo: true };
+    return loaded;
   } catch {
     return seedData();
   }
@@ -36,6 +41,7 @@ export default function App() {
   const [editingProperty, setEditingProperty] = useState<PropertyItem | null>(null);
   const [reportDays, setReportDays] = useState<number | null>(30);
   const [notice, setNotice] = useState('');
+  const [exemploOculto, setExemploOculto] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<Event | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const today = todayKey();
@@ -56,6 +62,7 @@ export default function App() {
   const alertCount = overdueTasks.length + todayTasks.length + overdueLeads.length;
 
   useEffect(() => {
+    if (data.exemplo) return; // não notificar pendência de dado de exemplo
     if (!('Notification' in window) || Notification.permission !== 'granted' || alertCount === 0) return;
     const key = `corretorpro-notified-${today}`;
     if (localStorage.getItem(key)) return;
@@ -64,7 +71,7 @@ export default function App() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready.then((reg) => reg.showNotification('ImobPro: pendências de hoje', { body, icon: './icon-192.png' })).catch(() => new Notification('ImobPro', { body }));
     } else new Notification('ImobPro', { body });
-  }, [alertCount, overdueTasks.length, todayTasks.length, today]);
+  }, [alertCount, overdueTasks.length, todayTasks.length, today, data.exemplo]);
 
   const leadName = (id: string) => data.leads.find((l) => l.id === id)?.name || 'Sem lead';
   const propertyTitle = (id: string) => data.properties.find((p) => p.id === id)?.title || '';
@@ -144,7 +151,7 @@ export default function App() {
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand"><div className="brand-check" aria-hidden="true">✓</div><div className="brand-copy"><strong>ImobPro</strong><span>do Corretor · Tá ConferidoPro</span></div></div>
+        <div className="brand"><div className="brand-check" aria-hidden="true">✓</div><div className="brand-copy"><strong>ImobPro</strong><span>do Corretor · Tá Conferido<span className="tcp-pro">Pro</span><span className="tcp-check" aria-hidden="true">✓</span></span></div></div>
         <nav className="side-nav" aria-label="Principal">
           {NAV.map(([key, icon, label]) => (
             <button key={key} className={tab === key ? 'navbtn active' : 'navbtn'} onClick={() => setTab(key)}><span className="ico" aria-hidden="true">{icon}</span>{label}{key === 'hoje' && alertCount > 0 && <b className="badge">{alertCount}</b>}</button>
@@ -159,10 +166,22 @@ export default function App() {
       </aside>
       <div className="content">
       <header className="mobile-topbar">
-        <div className="brand"><div className="brand-check" aria-hidden="true">✓</div><div className="brand-copy"><strong>ImobPro</strong><span>do Corretor · Tá ConferidoPro</span></div></div>
+        <div className="brand"><div className="brand-check" aria-hidden="true">✓</div><div className="brand-copy"><strong>ImobPro</strong><span>do Corretor · Tá Conferido<span className="tcp-pro">Pro</span><span className="tcp-check" aria-hidden="true">✓</span></span></div></div>
         <button className="primary" onClick={() => setEditingLead(newLead())}>+ Lead</button>
       </header>
 
+      {data.exemplo && !exemploOculto && (
+        <div className="exemplo-banner" role="note">
+          <div>
+            <strong>👋 Primeiro acesso: estes clientes são de exemplo.</strong>
+            <p>Os leads, imóveis e tarefas que você está vendo — inclusive os “atrasados” — são só para conhecer a ferramenta, não são seus. Apague os exemplos para começar com os seus dados, ou exclua um a um no botão <b>Excluir</b>.</p>
+          </div>
+          <div className="exemplo-acts">
+            <button className="primary" onClick={() => { if (confirm('Apagar os dados de exemplo e começar com os seus? Dados que você já cadastrou não são apagados.')) { setData((d) => removeSeedData(d)); setNotice('Exemplos apagados. Cadastre seu primeiro lead em “+ Novo lead”.'); } }}>Apagar exemplos e começar</button>
+            <button onClick={() => setExemploOculto(true)}>Entendi, manter por enquanto</button>
+          </div>
+        </div>
+      )}
       {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Fechar">×</button></div>}
       {alertCount > 0 && tab !== 'hoje' && <button className="alert-strip" onClick={() => setTab('hoje')}>⚠ {overdueTasks.length} atrasada(s) · {todayTasks.length} para hoje · ver pendências</button>}
 

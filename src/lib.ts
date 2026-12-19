@@ -49,6 +49,41 @@ export interface CrmData {
   leads: Lead[];
   tasks: Task[];
   properties: PropertyItem[];
+  /** true enquanto os registros iniciais de exemplo ainda estão no aparelho */
+  exemplo?: boolean;
+}
+
+/** ids fixos dos registros de exemplo do primeiro acesso */
+export const SEED_IDS = new Set([
+  'lead-1', 'lead-2', 'lead-3', 'lead-4', 'lead-5',
+  'tarefa-1', 'tarefa-2', 'tarefa-3', 'tarefa-4', 'tarefa-5',
+  'imovel-1', 'imovel-2', 'imovel-3',
+]);
+
+/**
+ * Dados antigos (sem a marca `exemplo`) só contam como exemplo quando
+ * TODOS os registros são os iniciais — quem já cadastrou os próprios
+ * dados nunca vê o aviso nem corre risco de apagar nada seu.
+ */
+export function isSeedOnlyData(data: CrmData): boolean {
+  const ids = [...data.leads, ...data.tasks, ...data.properties].map((r) => r.id);
+  return ids.length > 0 && ids.every((id) => SEED_IDS.has(id));
+}
+
+/** Remove só os registros de exemplo, preservando qualquer dado próprio. */
+export function removeSeedData(data: CrmData): CrmData {
+  const leads = data.leads.filter((l) => !SEED_IDS.has(l.id));
+  const properties = data.properties.filter((p) => !SEED_IDS.has(p.id));
+  const leadIds = new Set(leads.map((l) => l.id));
+  return {
+    ...data,
+    exemplo: false,
+    leads: leads.map((l) => (properties.some((p) => p.id === l.propertyId) ? l : { ...l, propertyId: '' })),
+    tasks: data.tasks
+      .filter((t) => !SEED_IDS.has(t.id))
+      .map((t) => (t.leadId && leadIds.has(t.leadId) ? t : { ...t, leadId: '' })),
+    properties,
+  };
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -127,6 +162,7 @@ export function validateBackup(value: unknown): CrmData {
     leads: v.leads as Lead[],
     tasks: v.tasks as Task[],
     properties: v.properties as PropertyItem[],
+    exemplo: v.exemplo === true ? true : undefined,
   };
 }
 
@@ -151,7 +187,7 @@ export function seedData(now = new Date()): CrmData {
     { id: 'tarefa-4', title: 'Enviar simulação de financiamento', leadId: 'lead-4', type: 'Documentos', date: addDays(0, now), time: '11:00', status: 'resolvida', notes: '', createdAt: iso(-2), completedAt: iso(0) },
     { id: 'tarefa-5', title: 'Enviar contraproposta', leadId: 'lead-4', type: 'Retorno', date: addDays(1, now), time: '09:00', status: 'pendente', notes: '', createdAt: iso(0), completedAt: '' },
   ];
-  return { version: 1, brokerName: '', leads, tasks, properties };
+  return { version: 1, brokerName: '', leads, tasks, properties, exemplo: true };
 }
 
-export const emptyData = (): CrmData => ({ version: 1, brokerName: '', leads: [], tasks: [], properties: [] });
+export const emptyData = (): CrmData => ({ version: 1, brokerName: '', leads: [], tasks: [], properties: [], exemplo: false });

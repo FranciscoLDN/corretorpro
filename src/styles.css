@@ -26,6 +26,10 @@ button.ghost{background:transparent;color:#cfe0f5;border-color:rgba(255,255,255,
 .mobile-topbar{display:none}
 main{max-width:1180px;margin:0 auto;padding:26px 28px 70px;width:100%}
 .notice,.alert-strip{margin:16px 28px 0;padding:13px 16px;border-radius:14px;background:#fffbeb;border:1px solid #fde68a;color:#78350f;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.exemplo-banner{margin:16px 28px 0;padding:15px 17px;border-radius:14px;background:#e8f1fc;border:1.5px solid #9ec3ee;color:#123a63;display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
+.exemplo-banner strong{font-size:16px;color:var(--navy)}
+.exemplo-banner p{margin:5px 0 0;font-size:14px;line-height:1.5;max-width:640px}
+.exemplo-acts{display:flex;gap:8px;flex-wrap:wrap;flex:none}
 .alert-strip{width:calc(100% - 56px);background:var(--redbg);border-color:#f3b3ad;color:#8f1d14}
 .section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}
 .section-head h1{font-size:24px;font-weight:800;color:var(--navy);border-left:5px solid var(--green);padding-left:12px;line-height:1.2;margin:0}
@@ -127,6 +131,9 @@ ol{line-height:1.65;padding-left:22px}
   .mobile-topbar .brand{padding:0}
   main{padding:18px 14px 96px}
   .notice,.alert-strip{margin:12px 14px 0}
+  .exemplo-banner{margin:12px 14px 0}
+  .exemplo-acts{width:100%}
+  .exemplo-acts button{flex:1}
   .alert-strip{width:calc(100% - 28px)}
   .property-grid{grid-template-columns:1fr}
   .form-grid{grid-template-columns:1fr}
@@ -137,7 +144,11 @@ ol{line-height:1.65;padding-left:22px}
   .modal{border-radius:20px;padding:18px}
 }
 @media print{
-  .sidebar,.mobile-topbar,.bottom-nav,.filters,.section-head .actions,.alert-strip,.notice,.acts{display:none!important}
+  .sidebar,.mobile-topbar,.bottom-nav,.filters,.section-head .actions,.alert-strip,.notice,.exemplo-banner,.acts{display:none!important}
   main{padding:0}
   .card,.kpis>div{box-shadow:none;break-inside:avoid}
 }
+
+/* Padrão logo Tá ConferidoPro: Pro + check verdes */
+.tcp-pro{color:#00a85c;display:inline !important}
+.tcp-check{color:#17c964;font-weight:900;margin-left:1px;display:inline !important}

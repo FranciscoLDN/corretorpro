@@ -40,3 +40,9 @@ npm run build
 - Sem login e sem sincronização entre aparelhos: cada aparelho tem seus dados locais.
 - Notificação depende de autorização e do navegador/sistema; não há servidor de push.
 - Para produto comercial, próximo passo é conta do corretor, nuvem, sincronização, recuperação de senha e página pública de cadastro/teste.
+
+## Auditoria 2026-12-19 — aviso de dados de exemplo
+- Primeiro acesso mostra aviso claro no topo: os clientes/imóveis/tarefas (inclusive "atrasados") são de exemplo, com botão **Apagar exemplos e começar** (remove só os registros de exemplo, preserva qualquer dado próprio) e **Entendi, manter por enquanto**.
+- Quem já cadastrou dados próprios não vê o aviso (dados antigos sem a marca só contam como exemplo se forem apenas os registros iniciais) e nada é apagado automaticamente.
+- Notificação de pendências não dispara para dado de exemplo.
+- Cache `imobpro-2026-12-19-06-aviso-exemplos`.

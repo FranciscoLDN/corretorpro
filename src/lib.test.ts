@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReport, commissionForLead, isLeadStopped, isTaskOverdue, seedData, validateBackup, whatsappUrl } from './lib';
+import { buildReport, commissionForLead, emptyData, isLeadStopped, isSeedOnlyData, isTaskOverdue, removeSeedData, seedData, validateBackup, whatsappUrl } from './lib';
 
 const now = new Date(2026, 11, 14, 10);
 const data = seedData(now);
@@ -33,6 +33,31 @@ describe('WhatsApp e backup', () => {
   });
   it('valida backup', () => {
     expect(validateBackup(data).leads).toHaveLength(5);
+    expect(validateBackup(data).exemplo).toBe(true);
     expect(() => validateBackup({ leads: [] })).toThrow();
+  });
+});
+
+describe('dados de exemplo', () => {
+  it('seed nasce marcado como exemplo e só-exemplo', () => {
+    expect(data.exemplo).toBe(true);
+    expect(isSeedOnlyData(data)).toBe(true);
+    expect(isSeedOnlyData(emptyData())).toBe(false);
+  });
+  it('quem já tem dado próprio não é só-exemplo', () => {
+    const comProprio = { ...data, exemplo: undefined, leads: [...data.leads, { ...data.leads[0], id: 'meu-lead' }] };
+    expect(isSeedOnlyData(comProprio)).toBe(false);
+  });
+  it('apagar exemplos preserva dados próprios', () => {
+    const meuLead = { ...data.leads[0], id: 'meu-lead', propertyId: 'imovel-1' };
+    const minhaTarefa = { ...data.tasks[0], id: 'minha-tarefa', leadId: 'lead-1' };
+    const limpo = removeSeedData({ ...data, brokerName: 'Francisco', leads: [...data.leads, meuLead], tasks: [...data.tasks, minhaTarefa] });
+    expect(limpo.exemplo).toBe(false);
+    expect(limpo.brokerName).toBe('Francisco');
+    expect(limpo.leads.map((l) => l.id)).toEqual(['meu-lead']);
+    expect(limpo.leads[0].propertyId).toBe('');
+    expect(limpo.tasks.map((t) => t.id)).toEqual(['minha-tarefa']);
+    expect(limpo.tasks[0].leadId).toBe('');
+    expect(limpo.properties).toHaveLength(0);
   });
 });
