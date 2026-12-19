@@ -150,5 +150,5 @@ ol{line-height:1.65;padding-left:22px}
 }
 
 /* Padrão logo Tá ConferidoPro: Pro + check verdes */
-.tcp-pro{color:#00a85c;display:inline !important}
-.tcp-check{color:#17c964;font-weight:900;margin-left:1px;display:inline !important}
+.tcp-pro{color:#00a85c !important;display:inline !important}
+.tcp-check{color:#17c964 !important;font-weight:900;margin-left:1px;display:inline !important}
