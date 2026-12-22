@@ -140,7 +140,11 @@
 .tcp-ia-destaque{outline:3px solid #1cc75c!important;outline-offset:4px;border-radius:8px;transition:outline-color .3s ease}
 
 /* Demonstrações individuais: botão acima do menu inferior do celular. */
-@media(max-width:760px){.tcp-ia-botao{bottom:5.8rem;right:.8rem}}
+@media(max-width:760px){
+  /* Menu inferior: 59px medidos; botão acima dele, com safe-area. */
+  .tcp-ia-botao{bottom:calc(71px + env(safe-area-inset-bottom,0px));right:.8rem}
+  body:has(.tcp-ia-botao) main{padding-bottom:calc(137px + env(safe-area-inset-bottom,0px))}
+}
 .tcp-ia-resposta{white-space:pre-line}
 
 /* Cartão de ação da IA no celular: texto em largura total e botão
