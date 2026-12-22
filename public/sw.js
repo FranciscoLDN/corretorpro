@@ -1,4 +1,4 @@
-const CACHE = 'imobpro-2026-12-21-10-demonstracao-ia-modelo';
+const CACHE = 'imobpro-2026-12-21-11-ia-layout-celular';
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['./', './index.html', './assistente-ia-demo.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'])).then(() => self.skipWaiting()));
 });
