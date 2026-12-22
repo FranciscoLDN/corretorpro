@@ -46,3 +46,13 @@ npm run build
 - Quem já cadastrou dados próprios não vê o aviso (dados antigos sem a marca só contam como exemplo se forem apenas os registros iniciais) e nada é apagado automaticamente.
 - Notificação de pendências não dispara para dado de exemplo.
 - Cache `imobpro-2026-12-19-06-aviso-exemplos`.
+
+## Demonstração individual 2026-12-21 — sem senha
+- Link do site: `?demonstracao=1&modelo=corretor`.
+- Abre direto como ImobPro Corretor Autônomo, com aviso de demonstração, dados de exemplo, sem login e sem senha, igual às outras demonstrações.
+- Não lê nem altera os dados reais da ferramenta gratuita salvos no aparelho; alterações ficam só na visita e atualizar volta ao exemplo.
+- Na demonstração não há aba Backup, instalação nem notificações.
+- Sem `demonstracao=1`, a ferramenta gratuita continua igual.
+- Cache `imobpro-2026-12-21-09-demonstracao-sem-senha`.
+- Analisar IA PRO de modelo somente na demonstração: botão flutuante, focos, pergunta opcional respondida com dados de exemplo, prioridades, Executar no modelo, texto pronto/WhatsApp manual e selo de demonstração. Não aparece na ferramenta gratuita.
+- Cache `imobpro-2026-12-21-10-demonstracao-ia-modelo`.

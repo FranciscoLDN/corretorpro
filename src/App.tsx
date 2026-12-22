@@ -9,8 +9,10 @@ import {
 type Tab = 'hoje' | 'leads' | 'agenda' | 'imoveis' | 'relatorio' | 'backup';
 const STORAGE_KEY = 'corretorpro-crm-v1';
 const TASK_TYPES: TaskType[] = ['Retorno', 'Ligação', 'Visita', 'Reunião', 'Documentos', 'Outro'];
+const DEMONSTRACAO = new URLSearchParams(window.location.search).get('demonstracao') === '1';
 
 function loadData(): CrmData {
+  if (DEMONSTRACAO) return seedData();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return seedData();
@@ -43,10 +45,16 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [exemploOculto, setExemploOculto] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<Event | null>(null);
+  const [iaAberta, setIaAberta] = useState(false);
+  const [iaFoco, setIaFoco] = useState<'agora' | 'retornos' | 'comissao' | 'clientes'>('agora');
+  const [iaPergunta, setIaPergunta] = useState('');
+  const [iaAnalisou, setIaAnalisou] = useState(false);
+  const [iaFeitos, setIaFeitos] = useState<Record<string, { texto: string; feito: string }>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const today = todayKey();
 
-  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }, [data]);
+  useEffect(() => { if (!DEMONSTRACAO) localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }, [data]);
+  useEffect(() => { if (DEMONSTRACAO) document.title = 'ImobPro Corretor Autônomo — Demonstração'; }, []);
   useEffect(() => {
     const handler = (e: Event) => { e.preventDefault(); setInstallPrompt(e); };
     window.addEventListener('beforeinstallprompt', handler);
@@ -62,7 +70,7 @@ export default function App() {
   const alertCount = overdueTasks.length + todayTasks.length + overdueLeads.length;
 
   useEffect(() => {
-    if (data.exemplo) return; // não notificar pendência de dado de exemplo
+    if (DEMONSTRACAO || data.exemplo) return; // não notificar pendência de dado de exemplo
     if (!('Notification' in window) || Notification.permission !== 'granted' || alertCount === 0) return;
     const key = `corretorpro-notified-${today}`;
     if (localStorage.getItem(key)) return;
@@ -103,7 +111,9 @@ export default function App() {
   function deleteLead(id: string) { if (confirm('Excluir este lead?')) { setData((d) => ({ ...d, leads: d.leads.filter((l) => l.id !== id), tasks: d.tasks.map((t) => t.leadId === id ? { ...t, leadId: '' } : t) })); setEditingLead(null); setNotice('Lead excluído.'); } }
   function deleteTask(id: string) { if (confirm('Excluir esta tarefa?')) { setData((d) => ({ ...d, tasks: d.tasks.filter((t) => t.id !== id) })); setEditingTask(null); setNotice('Tarefa excluída.'); } }
   function deleteProperty(id: string) { if (confirm('Excluir este imóvel?')) { setData((d) => ({ ...d, properties: d.properties.filter((p) => p.id !== id), leads: d.leads.map((l) => l.propertyId === id ? { ...l, propertyId: '' } : l) })); setEditingProperty(null); setNotice('Imóvel excluído.'); } }
-  const NAV: [Tab, string, string][] = [['hoje', '⌂', 'Hoje'], ['leads', '◎', 'Leads'], ['agenda', '▦', 'Agenda'], ['imoveis', '🏠', 'Imóveis'], ['relatorio', '▥', 'Relatório'], ['backup', '⇩', 'Backup']];
+  const NAV: [Tab, string, string][] = DEMONSTRACAO
+    ? [['hoje', '⌂', 'Hoje'], ['leads', '◎', 'Leads'], ['agenda', '▦', 'Agenda'], ['imoveis', '🏠', 'Imóveis'], ['relatorio', '▥', 'Relatório']]
+    : [['hoje', '⌂', 'Hoje'], ['leads', '◎', 'Leads'], ['agenda', '▦', 'Agenda'], ['imoveis', '🏠', 'Imóveis'], ['relatorio', '▥', 'Relatório'], ['backup', '⇩', 'Backup']];
   const newLead = (): Lead => ({ id: uid(), name: '', phone: '', email: '', stage: 'Novo', interest: '', propertyId: '', budget: 0, nextAction: 'Primeiro contato', nextDate: today, notes: '', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), history: [] });
   const newTask = (leadId = ''): Task => ({ id: uid(), title: '', leadId, type: 'Retorno', date: today, time: '09:00', status: 'pendente', notes: '', createdAt: new Date().toISOString(), completedAt: '' });
   const newProperty = (): PropertyItem => ({ id: uid(), title: '', type: 'Apartamento', neighborhood: '', city: '', price: 0, bedrooms: 2, status: 'Disponível', commissionPercent: 5, notes: '', createdAt: new Date().toISOString() });
@@ -148,10 +158,44 @@ export default function App() {
     ['Resolvidas recentes', data.tasks.filter((t) => t.status === 'resolvida').slice(0, 20)],
   ];
 
+  const iaNorm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const iaAcoes = [
+    ...[...overdueTasks, ...todayTasks].slice(0, 3).map((task) => ({
+      id: `tarefa-${task.id}`,
+      texto: `${task.title} — ${leadName(task.leadId)} · ${formatDate(task.date)}`,
+      botao: 'Executar (modelo)',
+      feito: 'Tarefa remarcada para amanhã no modelo.',
+      executar: () => saveTask({ ...task, date: addDays(1), status: 'pendente' }),
+    })),
+    ...stoppedLeads.slice(0, 2).map((lead) => ({
+      id: `lead-${lead.id}`,
+      texto: `${lead.name} está parado há ${leadStoppedDays(lead, today)} dias — ${lead.nextAction || 'definir próxima ação'}`,
+      botao: 'Executar (modelo)',
+      feito: 'Retorno criado para amanhã no modelo.',
+      executar: () => saveTask({ ...newTask(lead.id), title: lead.nextAction || 'Retomar contato', date: addDays(1) }),
+    })),
+  ].slice(0, 4);
+  function iaResposta() {
+    const q = iaNorm(iaPergunta);
+    if (!q.trim()) return '';
+    const lead = data.leads.find((l) => q.includes(iaNorm(l.name)) || q.includes(iaNorm(l.name.split(' ')[0])));
+    if (lead) return `${lead.name} está em ${lead.stage}, procura ${lead.interest || 'imóvel'} com orçamento de ${money(lead.budget)}. Próxima ação: ${lead.nextAction || 'definir retorno'} em ${formatDate(lead.nextDate)}.`;
+    if (/comiss|meta|receb/.test(q)) return `No modelo, a comissão prevista é ${money(report.commissionForecast)} e a fechada é ${money(report.commissionClosed)}.`;
+    if (/retorn|atras|hoje|prioridade|fazer/.test(q)) {
+      const first = iaAcoes[0];
+      return first ? `Comece por: ${first.texto}.` : 'Não há pendência vencida ou para hoje nos dados de exemplo.';
+    }
+    if (/imovel|apartamento|casa/.test(q)) return `O modelo tem ${data.properties.length} imóveis cadastrados. ${data.properties[0] ? `O primeiro é ${data.properties[0].title}, por ${money(data.properties[0].price)}.` : ''}`;
+    if (/data|dia e hoje|que dia/.test(q)) return `Hoje é ${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`;
+    return 'Nesta demonstração, respondo com os dados de exemplo da sua carteira. No plano individual pago, a Analisar IA PRO responde também sobre mercado imobiliário, taxas com fonte e data, rotas, textos, contas e curiosidades — sem inventar dado da sua carteira.';
+  }
+  const iaPrimeiroLead = [...overdueLeads, ...stoppedLeads][0] || data.leads.find((l) => isLeadOpen(l));
+  const iaTextoFinal = iaPrimeiroLead ? `Olá ${iaPrimeiroLead.name.split(' ')[0]}, tudo bem? Passando para retomarmos a conversa sobre ${iaPrimeiroLead.interest || 'o imóvel que você procura'}. Posso te mostrar as opções que separei?` : '';
+
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand"><div className="brand-check" aria-hidden="true">✓</div><div className="brand-copy"><strong>ImobPro</strong><span>do Corretor · Tá Conferido<span className="tcp-pro">Pro</span><span className="tcp-check" aria-hidden="true">✓</span></span></div></div>
+        <div className="brand"><div className="brand-check" aria-hidden="true">✓</div><div className="brand-copy"><strong>{DEMONSTRACAO ? 'ImobPro Corretor Autônomo' : 'ImobPro'}</strong><span>{DEMONSTRACAO ? 'demonstração · Tá Conferido' : 'do Corretor · Tá Conferido'}<span className="tcp-pro">Pro</span><span className="tcp-check" aria-hidden="true">✓</span></span></div></div>
         <nav className="side-nav" aria-label="Principal">
           {NAV.map(([key, icon, label]) => (
             <button key={key} className={tab === key ? 'navbtn active' : 'navbtn'} onClick={() => setTab(key)}><span className="ico" aria-hidden="true">{icon}</span>{label}{key === 'hoje' && alertCount > 0 && <b className="badge">{alertCount}</b>}</button>
@@ -159,18 +203,24 @@ export default function App() {
         </nav>
         <div className="side-actions">
           <button className="primary" onClick={() => setEditingLead(newLead())}>+ Novo lead</button>
-          <button className="ghost" onClick={installApp}>Instalar app</button>
-          <button className="ghost" onClick={enableNotifications}>Notificações</button>
+          {!DEMONSTRACAO && <><button className="ghost" onClick={installApp}>Instalar app</button><button className="ghost" onClick={enableNotifications}>Notificações</button></>}
         </div>
-        <div className="sidefoot">Grátis, sem cadastro.<br />Dados só neste aparelho — faça backup antes de trocar de celular.</div>
+        <div className="sidefoot">{DEMONSTRACAO ? <>Demonstração com dados de exemplo.<br />Sem login e sem senha.</> : <>Grátis, sem cadastro.<br />Dados só neste aparelho — faça backup antes de trocar de celular.</>}</div>
       </aside>
       <div className="content">
       <header className="mobile-topbar">
-        <div className="brand"><div className="brand-check" aria-hidden="true">✓</div><div className="brand-copy"><strong>ImobPro</strong><span>do Corretor · Tá Conferido<span className="tcp-pro">Pro</span><span className="tcp-check" aria-hidden="true">✓</span></span></div></div>
+        <div className="brand"><div className="brand-check" aria-hidden="true">✓</div><div className="brand-copy"><strong>{DEMONSTRACAO ? 'ImobPro Corretor Autônomo' : 'ImobPro'}</strong><span>{DEMONSTRACAO ? 'demonstração · Tá Conferido' : 'do Corretor · Tá Conferido'}<span className="tcp-pro">Pro</span><span className="tcp-check" aria-hidden="true">✓</span></span></div></div>
         <button className="primary" onClick={() => setEditingLead(newLead())}>+ Lead</button>
       </header>
 
-      {data.exemplo && !exemploOculto && (
+      {DEMONSTRACAO ? (
+        <div className="exemplo-banner" role="note">
+          <div>
+            <strong>Demonstração — ImobPro Corretor Autônomo.</strong>
+            <p>Dados de exemplo, sem login e sem senha. Pode testar à vontade: nada fica salvo. O plano individual está em preparação, com login próprio, dados na nuvem e Analisar IA PRO.</p>
+          </div>
+        </div>
+      ) : data.exemplo && !exemploOculto && (
         <div className="exemplo-banner" role="note">
           <div>
             <strong>👋 Primeiro acesso: estes clientes são de exemplo.</strong>
@@ -312,7 +362,7 @@ export default function App() {
           </section>
         )}
 
-        {tab === 'backup' && (
+        {!DEMONSTRACAO && tab === 'backup' && (
           <section>
             <div className="section-head"><div><h1>Backup e instalação</h1><p className="subtitle">Grátis, sem cadastro.</p></div></div>
             <div className="alertbar" role="note"><span aria-hidden="true">⚠</span><p><strong>Dados só neste aparelho, sem login e sem nuvem.</strong> Faça o backup antes de trocar de celular ou limpar o navegador — sem ele, os dados não voltam.</p></div>
@@ -331,6 +381,68 @@ export default function App() {
         )}
       </main>
       </div>
+
+      {DEMONSTRACAO && (
+        <button type="button" className="tcp-ia-botao" aria-label="Abrir Analisar IA PRO de demonstração" onClick={() => setIaAberta(true)}>
+          <span className="tcp-ia-spark">✦</span> Analisar IA PRO{alertCount > 0 && <span className="tcp-ia-badge">{alertCount}</span>}
+        </button>
+      )}
+      {DEMONSTRACAO && iaAberta && (
+        <div className="tcp-ia-fundo" onClick={(e) => { if (e.target === e.currentTarget) setIaAberta(false); }}>
+          <div className="tcp-ia-painel" role="dialog" aria-modal="true" aria-label="Analisar IA PRO de demonstração">
+            <div className="tcp-ia-cabecalho">
+              <div className="tcp-ia-marca"><span className="tcp-ia-icone">✦</span><div><h3>Analisar IA PRO</h3><span className="tcp-ia-assinatura">ImobPro Corretor Autônomo · Tá Conferido<span className="tcp-ia-pro">Pro</span><span className="tcp-ia-check">✓</span></span></div></div>
+              <button className="tcp-ia-fechar" onClick={() => setIaAberta(false)}>Fechar</button>
+            </div>
+            <p className="tcp-ia-intro">Veja como a IA organiza sua carteira, aponta a prioridade e prepara a ação para você aprovar.</p>
+            <p className="tcp-ia-planos">No plano individual pago, a <strong>Analisar IA PRO completa já vem incluída</strong>, com login próprio e dados na nuvem.</p>
+            <div className="tcp-ia-focos" role="group" aria-label="Foco da análise">
+              {([['agora', 'O que fazer agora'], ['retornos', 'Retornos'], ['comissao', 'Comissão'], ['clientes', 'Clientes']] as const).map(([value, label]) => (
+                <button key={value} className={iaFoco === value ? 'tcp-ia-foco ativo' : 'tcp-ia-foco'} onClick={() => setIaFoco(value)}>{label}</button>
+              ))}
+            </div>
+            <div className="tcp-ia-pergunta">
+              <label className="tcp-ia-label" htmlFor="iaPergunta">Pergunte qualquer coisa (opcional)</label>
+              <input id="iaPergunta" type="text" value={iaPergunta} onChange={(e) => setIaPergunta(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') setIaAnalisou(true); }} placeholder="Ex.: quem devo retornar primeiro? Quanto tenho de comissão?" />
+              <p className="tcp-ia-pergunta-dica">Na demonstração, a resposta usa os dados de exemplo. No plano pago, ela responde também mercado, taxa, rota, texto e curiosidade.</p>
+            </div>
+            <div className="tcp-ia-botoes"><button className="tcp-ia-analisar" onClick={() => setIaAnalisou(true)}><span className="tcp-ia-spark">✦</span> Analisar IA PRO</button></div>
+            {iaAnalisou && (
+              <div className="tcp-ia-resultado">
+                <div className="tcp-ia-exemplo"><strong>Demonstração</strong> — somente com informações do modelo. No plano individual pago, a Analisar IA PRO analisa sua carteira real e executa com a sua autorização.</div>
+                {iaResposta() && <div className="tcp-ia-cards"><div className="tcp-ia-card pergunta-pro"><h4>Resposta</h4><p className="tcp-ia-resposta">{iaResposta()}</p></div></div>}
+                <div className="tcp-ia-cards">
+                  <div className="tcp-ia-card destaque"><h4>Resumo do modelo</h4><p>{data.leads.filter((l) => isLeadOpen(l)).length} leads ativos, {alertCount} alertas e {money(report.commissionForecast)} de comissão prevista. {iaAcoes[0] ? `A prioridade agora é: ${iaAcoes[0].texto}.` : 'Nada vencido agora.'}</p></div>
+                  {iaFoco !== 'comissao' && (
+                    <div className="tcp-ia-card acao"><h4>{iaFoco === 'clientes' ? 'Clientes para mexer' : 'O que fazer agora'}</h4>
+                      {(iaAcoes.length > 0 || Object.keys(iaFeitos).length > 0) ? (
+                        <ul className="tcp-ia-acoes">
+                          {Object.values(iaFeitos).map((a) => <li key={a.texto}><span className="tcp-ia-acao-texto">{a.texto}</span><button className="tcp-ia-executar feito" disabled>✓ Feito</button><span className="tcp-ia-acao-feito">✓ {a.feito}</span></li>)}
+                          {iaAcoes.filter((a) => !iaFeitos[a.id]).map((a) => (
+                            <li key={a.id}><span className="tcp-ia-acao-texto">{a.texto}</span><button className="tcp-ia-executar" onClick={() => { a.executar(); setIaFeitos((old) => ({ ...old, [a.id]: { texto: a.texto, feito: a.feito } })); }}>{a.botao}</button></li>
+                          ))}
+                        </ul>
+                      ) : <p>Nenhuma pendência no modelo agora.</p>}
+                      <p className="tcp-ia-acoes-nota">Executar age só nesta demonstração. A IA nunca envia mensagem sozinha e nunca apaga dados.</p>
+                    </div>
+                  )}
+                  {iaFoco !== 'retornos' && <div className="tcp-ia-card"><h4>Comissão</h4><p>Prevista no modelo: <strong>{money(report.commissionForecast)}</strong>. Fechada: <strong>{money(report.commissionClosed)}</strong>.</p></div>}
+                  {iaPrimeiroLead && iaFoco !== 'comissao' && (
+                    <div className="tcp-ia-card"><h4>Texto pronto para {iaPrimeiroLead.name}</h4><p>{iaTextoFinal}</p>
+                      <div className="tcp-ia-texto-botoes">
+                        <button className="tcp-ia-copiar" onClick={async () => { try { await navigator.clipboard.writeText(iaTextoFinal); setNotice('Texto copiado.'); } catch { setNotice('Não consegui copiar neste aparelho.'); } }}>Copiar texto</button>
+                        {iaPrimeiroLead.phone && <a className="tcp-ia-whatsapp" href={`https://wa.me/55${iaPrimeiroLead.phone.replace(/\D/g, '')}?text=${encodeURIComponent(iaTextoFinal)}`} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
+                      </div>
+                      <p className="tcp-ia-texto-nota">Você confere e envia um a um. Nada é enviado sozinho.</p>
+                    </div>
+                  )}
+                </div>
+                <span className="tcp-ia-selo">Demonstração — somente com informações do modelo</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <nav className="bottom-nav" aria-label="Principal">
         {NAV.map(([key, icon, label]) => (
