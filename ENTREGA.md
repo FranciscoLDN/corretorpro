@@ -1,5 +1,10 @@
 # Entrega — ImobPro do Corretor (gratuito)
 
+## Fase 1 de automações v9 (2026-12-23 — pacote local, NÃO publicado)
+Fila Hoje priorizada com Aprovar/Editar/Ignorar · lembrar amanhã, próxima ação sugerida por etapa, tentativa/promessa no lead, aviso de backup atrasado e atalhos. Gratuito sem IA; IA de modelo só na demonstração e só no clique. Publicação: copiar o conteúdo por cima do clone `corretorpro`, Summary `ImobPro Corretor v9 Fase 1 fila Hoje`, Commit to main → Push origin → aguardar Ready. Link não muda: corretorpro-plum.vercel.app. Cache `imobpro-2026-12-23-13-fase1-hoje-v9`.
+
+---
+
 ## Layout da demonstração aplicado (2026-12-18)
 
 Francisco aprovou a amostra e o layout foi aplicado no sistema real, **sem publicar**:

@@ -61,3 +61,33 @@ describe('dados de exemplo', () => {
     expect(limpo.properties).toHaveLength(0);
   });
 });
+
+import { backupAtrasado, buildFilaHoje, sugestaoProximaAcao } from './lib';
+describe('fase 1: fila hoje', () => {
+  it('prioriza, não duplica tarefa+lead e respeita lembrar amanhã', () => {
+    const fila = buildFilaHoje(data, '2026-12-14', { incluirBackup: true });
+    expect(fila[0].priority).toBe(1);
+    expect(fila.filter((i) => i.refId === 'lead-2')).toHaveLength(0); // coberto pela tarefa-1
+    expect(fila.some((i) => i.key === 'tarefa-tarefa-1')).toBe(true);
+    const adiada = buildFilaHoje({ ...data, filaAdiada: { 'tarefa-tarefa-1': '2026-12-15' } }, '2026-12-14');
+    expect(adiada.some((i) => i.key === 'tarefa-tarefa-1')).toBe(false);
+    const voltou = buildFilaHoje({ ...data, filaAdiada: { 'tarefa-tarefa-1': '2026-12-15' } }, '2026-12-15');
+    expect(voltou.some((i) => i.key === 'tarefa-tarefa-1')).toBe(true);
+  });
+  it('sugere próxima ação por etapa', () => {
+    expect(sugestaoProximaAcao('Novo', '2026-12-14')).toEqual({ nextAction: 'Primeiro contato', nextDate: '2026-12-14' });
+    expect(sugestaoProximaAcao('Proposta', '2026-12-14').nextDate).toBe('2026-12-16');
+  });
+  it('backup atrasado só com dado próprio', () => {
+    expect(backupAtrasado(data, '2026-12-14')).toBe(false); // exemplo
+    const proprio = { ...data, exemplo: false };
+    expect(backupAtrasado(proprio, '2026-12-14')).toBe(true);
+    expect(backupAtrasado({ ...proprio, ultimoBackupEm: '2026-12-10' }, '2026-12-14')).toBe(false);
+    expect(backupAtrasado({ ...proprio, ultimoBackupEm: '2026-12-01' }, '2026-12-14')).toBe(true);
+  });
+  it('backup preserva filaAdiada e ultimoBackupEm', () => {
+    const v = validateBackup({ ...data, filaAdiada: { x: '2026-12-15' }, ultimoBackupEm: '2026-12-14' });
+    expect(v.filaAdiada).toEqual({ x: '2026-12-15' });
+    expect(v.ultimoBackupEm).toBe('2026-12-14');
+  });
+});

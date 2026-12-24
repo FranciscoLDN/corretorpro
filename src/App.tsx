@@ -3,7 +3,7 @@ import {
   CrmData, Lead, PropertyItem, STAGES, Stage, Task, TaskType,
   addDays, buildReport, commissionForLead, emptyData, formatDate, isLeadOpen,
   isLeadOverdue, isLeadStopped, isSeedOnlyData, isTaskOverdue, isTaskToday, leadStoppedDays,
-  money, removeSeedData, seedData, todayKey, uid, validateBackup, whatsappUrl,
+  backupAtrasado, buildFilaHoje, money, removeSeedData, seedData, sugestaoProximaAcao, todayKey, uid, validateBackup, whatsappUrl,
 } from './lib';
 
 type Tab = 'hoje' | 'leads' | 'agenda' | 'imoveis' | 'relatorio' | 'backup';
@@ -65,9 +65,9 @@ export default function App() {
   const todayTasks = data.tasks.filter((t) => isTaskToday(t, today));
   const overdueLeads = data.leads.filter((l) => isLeadOverdue(l, today));
   const stoppedLeads = data.leads.filter((l) => isLeadStopped(l, today));
-  const noNext = data.leads.filter((l) => isLeadOpen(l) && !l.nextAction.trim());
   const report = useMemo(() => buildReport(data, reportDays, today), [data, reportDays, today]);
   const alertCount = overdueTasks.length + todayTasks.length + overdueLeads.length;
+  const filaHoje = buildFilaHoje(data, today, { incluirBackup: !DEMONSTRACAO });
 
   useEffect(() => {
     if (DEMONSTRACAO || data.exemplo) return; // não notificar pendência de dado de exemplo
@@ -96,7 +96,20 @@ export default function App() {
     });
     setEditingLead(null); setNotice('Lead salvo.');
   }
-  function moveLead(lead: Lead, stage: Stage) { saveLead({ ...lead, stage }); }
+  function moveLead(lead: Lead, stage: Stage) {
+    const sug = sugestaoProximaAcao(stage, today);
+    saveLead({ ...lead, stage, nextAction: sug.nextAction, nextDate: sug.nextDate });
+    setNotice(`${lead.name} → ${stage}. Próxima ação sugerida: ${sug.nextAction} (${sug.nextDate.split('-').reverse().join('/')}).`);
+  }
+  function ignorarFila(key: string) {
+    setData((d) => ({ ...d, filaAdiada: { ...(d.filaAdiada || {}), [key]: addDays(1) } }));
+    setNotice('Ignorado por hoje. Lembro amanhã na fila Hoje.');
+  }
+  function exportBackup() {
+    download(`backup-imobpro-${today}.json`, JSON.stringify({ ...data, ultimoBackupEm: today }, null, 2));
+    setData((d) => ({ ...d, ultimoBackupEm: today }));
+    setNotice('Backup exportado. Guarde o arquivo fora do celular.');
+  }
   function saveTask(task: Task) {
     setData((d) => ({ ...d, tasks: d.tasks.some((t) => t.id === task.id) ? d.tasks.map((t) => t.id === task.id ? task : t) : [task, ...d.tasks] }));
     setEditingTask(null); setNotice('Tarefa salva.');
@@ -238,34 +251,54 @@ export default function App() {
       <main>
         {tab === 'hoje' && (
           <section>
-            <div className="section-head"><div><h1>O que ficou para trás?</h1><p className="subtitle">Alertas do dia, retornos vencidos e leads parados em um só lugar.</p></div></div>
+            <div className="section-head"><div><h1>Hoje</h1><p className="subtitle">A fila monta o que precisa de você; você aprova, edita ou ignora. Enviar WhatsApp continua um a um, por você.</p></div></div>
+            <div className="atalhos" aria-label="Atalhos">
+              <button className="mini aprovar" onClick={() => setEditingLead(newLead())}>+ Novo lead</button>
+              <button className="mini" onClick={() => setEditingTask(newTask())}>+ Nova tarefa</button>
+              <button className="mini" onClick={() => setTab('agenda')}>Agenda</button>
+              <button className="mini" onClick={() => setTab('imoveis')}>Imóveis</button>
+              {!DEMONSTRACAO && <button className="mini" onClick={() => setTab('backup')}>Backup{backupAtrasado(data, today) ? ' ⚠' : ''}</button>}
+            </div>
             <div className="kpis">
               <button className="kpi kpi-red" onClick={() => setTab('agenda')}><span>Retornos atrasados</span><strong className="danger">{overdueTasks.length}</strong><small>precisam de você hoje</small></button>
               <button className="kpi kpi-amber" onClick={() => { setLeadFilter('parados'); setTab('leads'); }}><span>Leads parados</span><strong>{stoppedLeads.length}</strong><small>3+ dias sem mexer</small></button>
               <button className="kpi kpi-blue" onClick={() => { setLeadFilter('abertos'); setTab('leads'); }}><span>Leads ativos</span><strong>{data.leads.filter((l) => isLeadOpen(l)).length}</strong><small>no funil agora</small></button>
               <button className="kpi kpi-green" onClick={() => setTab('relatorio')}><span>Comissão prevista</span><strong>{money(report.commissionForecast)}</strong><small>em proposta e negociação</small></button>
             </div>
-            <div className="grid two">
-              <div className="card">
-                <div className="card-head"><h2>Agenda de hoje</h2><button onClick={() => setEditingTask(newTask())}>+ Tarefa</button></div>
-                {[...overdueTasks, ...todayTasks].length === 0 && <p className="empty">Nada atrasado ou vencendo hoje. Bom trabalho.</p>}
-                {[...overdueTasks, ...todayTasks].map((task) => <TaskRow key={task.id} task={task} leadName={leadName(task.leadId)} today={today} onToggle={() => toggleTask(task)} onEdit={() => setEditingTask(task)} onDelete={() => deleteTask(task.id)} />)}
-              </div>
-              <div className="card">
-                <div className="card-head"><h2>Leads que pedem atenção</h2><button onClick={() => setTab('leads')}>Ver todos</button></div>
-                {[...overdueLeads, ...stoppedLeads.filter((l) => !overdueLeads.includes(l)), ...noNext].slice(0, 8).map((lead) => (
-                  <div className="attention" key={lead.id}>
-                    <div className="attention-main"><span><strong>{lead.name}</strong><small>{lead.stage} · {lead.nextAction || 'sem próxima ação'} · {formatDate(lead.nextDate)}</small></span>
-                    <b>{isLeadOverdue(lead, today) ? 'Atrasado' : `${leadStoppedDays(lead, today)}d parado`}</b></div>
-                    <div className="acts">
-                      {lead.phone && <a className="mini wa" href={whatsappUrl(lead, data.brokerName)} target="_blank" rel="noreferrer">WhatsApp</a>}
-                      <button className="mini" onClick={() => setEditingLead(lead)}>Editar</button>
-                      <button className="mini red" onClick={() => deleteLead(lead.id)}>Excluir</button>
+            <div className="card fila">
+              <div className="card-head"><h2>Hoje precisa de você {filaHoje.length > 0 && <span className="count">{filaHoje.length}</span>}</h2><button onClick={() => setEditingTask(newTask())}>+ Tarefa</button></div>
+              {filaHoje.length === 0 && <p className="empty">✓ Nada pedindo você agora. Retorno, lead novo, lead parado e backup atrasado aparecem aqui quando precisarem.</p>}
+              {filaHoje.slice(0, 5).map((item) => {
+                const task = item.kind === 'tarefa' ? data.tasks.find((t) => t.id === item.refId) : undefined;
+                const lead = item.kind === 'lead' ? data.leads.find((l) => l.id === item.refId) : (task?.leadId ? data.leads.find((l) => l.id === task.leadId) : undefined);
+                return (
+                  <div className={`fila-card ${item.urgent ? 'urgente' : ''}`} key={item.key}>
+                    <div className="fila-top"><span className={item.urgent ? 'pill red' : 'pill amber'}>{item.badge}</span><span className="fila-titulo">{item.title}</span></div>
+                    <p className="muted fila-detalhe">{item.detail}</p>
+                    <div className="acts fila-acts">
+                      {item.kind === 'tarefa' && task && <button className="mini aprovar" onClick={() => toggleTask(task)}>Aprovar · concluir</button>}
+                      {item.kind === 'lead' && lead?.phone && <a className="mini aprovar" href={whatsappUrl(lead, data.brokerName)} target="_blank" rel="noreferrer">Aprovar · preparar WhatsApp</a>}
+                      {item.kind === 'backup' && <button className="mini aprovar" onClick={exportBackup}>Aprovar · exportar backup</button>}
+                      {task && <button className="mini" onClick={() => setEditingTask(task)}>Editar</button>}
+                      {!task && lead && <button className="mini" onClick={() => setEditingLead(lead)}>Editar</button>}
+                      {item.kind === 'backup' && <button className="mini" onClick={() => setTab('backup')}>Editar</button>}
+                      <button className="mini ignorar" onClick={() => ignorarFila(item.key)}>Ignorar · lembrar amanhã</button>
                     </div>
                   </div>
-                ))}
-                {overdueLeads.length + stoppedLeads.length + noNext.length === 0 && <p className="empty">Nenhum lead parado ou sem próxima ação.</p>}
-              </div>
+                );
+              })}
+              {filaHoje.length > 5 && (
+                <details className="fila-mais"><summary>Ver mais {filaHoje.length - 5} item(ns) da fila</summary>
+                  {filaHoje.slice(5).map((item) => (
+                    <div className="fila-card" key={item.key}>
+                      <div className="fila-top"><span className={item.urgent ? 'pill red' : 'pill amber'}>{item.badge}</span><span className="fila-titulo">{item.title}</span></div>
+                      <p className="muted fila-detalhe">{item.detail}</p>
+                      <div className="acts fila-acts"><button className="mini ignorar" onClick={() => ignorarFila(item.key)}>Ignorar · lembrar amanhã</button></div>
+                    </div>
+                  ))}
+                </details>
+              )}
+              <p className="hint">Abrir o WhatsApp não marca contato nem enviado. Depois de enviar, registre a tentativa em Editar o lead.</p>
             </div>
           </section>
         )}
@@ -368,8 +401,8 @@ export default function App() {
             <div className="alertbar" role="note"><span aria-hidden="true">⚠</span><p><strong>Dados só neste aparelho, sem login e sem nuvem.</strong> Faça o backup antes de trocar de celular ou limpar o navegador — sem ele, os dados não voltam.</p></div>
             <div className="grid two">
               <div className="card"><h2>Seu nome na mensagem</h2><label>Nome do corretor<input value={data.brokerName} onChange={(e) => setData({ ...data, brokerName: e.target.value })} placeholder="Ex.: Francisco Leite" /></label><p className="muted">Aparece no final da mensagem pronta do WhatsApp.</p></div>
-              <div className="card"><h2>Backup</h2><p>Os dados ficam salvos neste navegador/aparelho. Exporte o backup com frequência e antes de trocar de celular.</p>
-                <div className="actions"><button className="primary" onClick={() => download(`backup-imobpro-${today}.json`, JSON.stringify(data, null, 2))}>Exportar backup</button><button onClick={() => fileRef.current?.click()}>Importar backup</button><button onClick={exportCsv}>Exportar leads CSV</button></div>
+              <div className="card"><h2>Backup</h2><p>Os dados ficam salvos neste navegador/aparelho. Exporte o backup com frequência e antes de trocar de celular.</p><p className="muted">{data.ultimoBackupEm ? `Último backup exportado: ${data.ultimoBackupEm.split('-').reverse().join('/')}.` : 'Nenhum backup exportado ainda neste aparelho.'}{backupAtrasado(data, today) ? ' ⚠ Backup atrasado: a fila Hoje avisa até você exportar.' : ''}</p>
+                <div className="actions"><button className="primary" onClick={exportBackup}>Exportar backup</button><button onClick={() => fileRef.current?.click()}>Importar backup</button><button onClick={exportCsv}>Exportar leads CSV</button></div>
                 <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importBackup(e.target.files[0])} />
               </div>
               <div className="card"><h2>Instalar como aplicativo</h2><ol><li><b>Android celular/tablet:</b> Chrome → três pontos → Instalar app.</li><li><b>iPhone/iPad:</b> Safari → Compartilhar → Adicionar à Tela de Início.</li><li><b>Computador:</b> Chrome/Edge → ícone de instalar na barra de endereço.</li></ol><button className="primary" onClick={installApp}>Instalar agora</button></div>
@@ -476,15 +509,28 @@ function Modal({ title, children, onClose }: { title: string; children: React.Re
 }
 function LeadForm({ lead, properties, onClose, onSave, onDelete, onSchedule, brokerName }: { lead: Lead; properties: PropertyItem[]; onClose: () => void; onSave: (l: Lead) => void; onDelete: (id: string) => void; onSchedule: (l: Lead) => void; brokerName: string }) {
   const [form, setForm] = useState(lead);
+  const [tentativa, setTentativa] = useState('');
   const set = (key: keyof Lead, value: string | number) => setForm({ ...form, [key]: value });
-  const submit = (e: FormEvent) => { e.preventDefault(); onSave(form); };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!tentativa) { onSave(form); return; }
+    const attempts = [...(form.attempts || []), { at: new Date().toISOString(), channel: 'WhatsApp', result: tentativa }];
+    const history = [...form.history, { at: new Date().toISOString(), text: `Tentativa (WhatsApp): ${tentativa}` }];
+    onSave({ ...form, attempts, history });
+  };
   return <Modal title={lead.name ? lead.name : 'Novo lead'} onClose={onClose}><form onSubmit={submit} className="form">
     <label>Nome*<input required value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
     <div className="form-grid"><label>WhatsApp<input inputMode="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="11 99999-9999" /></label><label>E-mail<input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} /></label></div>
-    <div className="form-grid"><label>Etapa<select value={form.stage} onChange={(e) => set('stage', e.target.value)}>{STAGES.map((s) => <option key={s}>{s}</option>)}</select></label><label>Orçamento (R$)<input type="number" min="0" step="1000" value={form.budget || ''} onChange={(e) => set('budget', Number(e.target.value))} /></label></div>
+    <div className="form-grid"><label>Etapa<select value={form.stage} onChange={(e) => { const stage = e.target.value as Stage; const sug = sugestaoProximaAcao(stage); setForm({ ...form, stage, nextAction: sug.nextAction, nextDate: sug.nextDate }); }}>{STAGES.map((s) => <option key={s}>{s}</option>)}</select></label><label>Orçamento (R$)<input type="number" min="0" step="1000" value={form.budget || ''} onChange={(e) => set('budget', Number(e.target.value))} /></label></div>
     <label>Interesse<input value={form.interest} onChange={(e) => set('interest', e.target.value)} placeholder="Ex.: apartamento 3 quartos até R$ 650 mil" /></label>
     <label>Imóvel vinculado<select value={form.propertyId} onChange={(e) => set('propertyId', e.target.value)}><option value="">Nenhum</option>{properties.map((p) => <option key={p.id} value={p.id}>{p.title} — {money(p.price)}</option>)}</select></label>
     <div className="form-grid"><label>Próxima ação<input value={form.nextAction} onChange={(e) => set('nextAction', e.target.value)} placeholder="Ex.: confirmar visita" /></label><label>Data<input type="date" value={form.nextDate} onChange={(e) => set('nextDate', e.target.value)} /></label></div>
+    <div className="form-grid"><label>Promessa do cliente<input value={form.promiseText || ''} onChange={(e) => set('promiseText', e.target.value)} placeholder="Ex.: prometeu responder a proposta" /></label><label>Data da promessa<input type="date" value={form.promiseDate || ''} onChange={(e) => set('promiseDate', e.target.value)} /></label></div>
+    <div className="form-grid">
+      <label>Registrar tentativa de hoje<select value={tentativa} onChange={(e) => setTentativa(e.target.value)}><option value="">Não registrar</option><option>Enviou, sem resposta</option><option>Respondeu</option><option>Não atendeu</option><option>Prometeu retorno/pagamento</option></select></label>
+      <label>Próxima ação sugerida<button type="button" onClick={() => { const sug = sugestaoProximaAcao(form.stage); setForm({ ...form, nextAction: sug.nextAction, nextDate: sug.nextDate }); }}>Sugerir pela etapa ({form.stage})</button></label>
+    </div>
+    {(form.attempts?.length || 0) > 0 && <p className="muted">{form.attempts!.length} tentativa(s) registrada(s) · última: {form.attempts![form.attempts!.length - 1].result}. Abrir o WhatsApp não conta como tentativa.</p>}
     <label>Observações<textarea rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} /></label>
     {form.history.length > 0 && <div className="history"><strong>Histórico</strong>{[...form.history].reverse().slice(0, 6).map((h, i) => <span key={i}>{new Date(h.at).toLocaleDateString('pt-BR')} · {h.text}</span>)}</div>}
     <div className="form-actions">{form.phone && <a className="button whatsapp" href={whatsappUrl(form, brokerName)} target="_blank" rel="noreferrer">WhatsApp</a>}<button type="button" onClick={() => onSchedule(form)}>Agendar</button><button type="button" className="danger-btn" onClick={() => onDelete(form.id)}>Excluir</button><button className="primary">Salvar lead</button></div>

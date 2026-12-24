@@ -17,6 +17,10 @@ export interface Lead {
   createdAt: string;
   updatedAt: string;
   history: { at: string; text: string }[];
+  /** tentativas de contato registradas pela pessoa (abrir WhatsApp não conta) */
+  attempts?: { at: string; channel: string; result: string }[];
+  promiseDate?: string;
+  promiseText?: string;
 }
 export interface Task {
   id: string;
@@ -51,6 +55,10 @@ export interface CrmData {
   properties: PropertyItem[];
   /** true enquanto os registros iniciais de exemplo ainda estão no aparelho */
   exemplo?: boolean;
+  /** fila Hoje: chave do item -> data até quando fica ignorado (lembrar amanhã) */
+  filaAdiada?: Record<string, string>;
+  /** último backup exportado (yyyy-mm-dd), para avisar backup atrasado */
+  ultimoBackupEm?: string;
 }
 
 /** ids fixos dos registros de exemplo do primeiro acesso */
@@ -88,8 +96,8 @@ export function removeSeedData(data: CrmData): CrmData {
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 export const todayKey = (d = new Date()) => {
-  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  return x.toISOString().slice(0, 10);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 export const addDays = (days: number, base = new Date()) => {
   const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + days);
@@ -163,6 +171,8 @@ export function validateBackup(value: unknown): CrmData {
     tasks: v.tasks as Task[],
     properties: v.properties as PropertyItem[],
     exemplo: v.exemplo === true ? true : undefined,
+    filaAdiada: v.filaAdiada && typeof v.filaAdiada === 'object' ? v.filaAdiada : undefined,
+    ultimoBackupEm: typeof v.ultimoBackupEm === 'string' ? v.ultimoBackupEm : undefined,
   };
 }
 
@@ -175,8 +185,8 @@ export function seedData(now = new Date()): CrmData {
   ];
   const leads: Lead[] = [
     { id: 'lead-1', name: 'Mariana Costa', phone: '11987654321', email: 'mariana@exemplo.com', stage: 'Visita', interest: 'Apartamento 3 quartos', propertyId: 'imovel-1', budget: 650000, nextAction: 'Confirmar visita', nextDate: addDays(0, now), notes: 'Quer mudar em 60 dias.', createdAt: iso(-6), updatedAt: iso(-1), history: [{ at: iso(-6), text: 'Lead criado' }, { at: iso(-1), text: 'Visita agendada' }] },
-    { id: 'lead-2', name: 'Carlos Mendes', phone: '11976543210', email: '', stage: 'Proposta', interest: 'Casa em condomínio', propertyId: 'imovel-2', budget: 950000, nextAction: 'Cobrar retorno da proposta', nextDate: addDays(-2, now), notes: 'Aguardando aprovação da esposa.', createdAt: iso(-18), updatedAt: iso(-5), history: [{ at: iso(-18), text: 'Lead criado' }, { at: iso(-5), text: 'Proposta enviada' }] },
-    { id: 'lead-3', name: 'Juliana Prado', phone: '11965432109', email: '', stage: 'Novo', interest: 'Studio para investir', propertyId: 'imovel-3', budget: 300000, nextAction: 'Primeiro contato', nextDate: addDays(-1, now), notes: 'Veio do Instagram.', createdAt: iso(-1), updatedAt: iso(-1), history: [{ at: iso(-1), text: 'Lead criado' }] },
+    { id: 'lead-2', name: 'Carlos Mendes', phone: '11976543210', email: '', stage: 'Proposta', interest: 'Casa em condomínio', propertyId: 'imovel-2', budget: 950000, nextAction: 'Cobrar retorno da proposta', nextDate: addDays(-2, now), notes: 'Aguardando aprovação da esposa.', createdAt: iso(-18), updatedAt: iso(-5), history: [{ at: iso(-18), text: 'Lead criado' }, { at: iso(-5), text: 'Proposta enviada' }], attempts: [{ at: iso(-2), channel: 'WhatsApp', result: 'Enviou, sem resposta' }], promiseDate: addDays(-1, now), promiseText: 'Prometeu responder a proposta' },
+    { id: 'lead-3', name: 'Juliana Prado', phone: '11965432109', email: '', stage: 'Novo', interest: 'Studio para investir', propertyId: 'imovel-3', budget: 300000, nextAction: 'Primeiro contato', nextDate: addDays(-1, now), notes: 'Veio do Instagram.', createdAt: iso(-1), updatedAt: iso(-1), history: [{ at: iso(-1), text: 'Lead criado' }], attempts: [] },
     { id: 'lead-4', name: 'Roberto Alves', phone: '11954321098', email: '', stage: 'Negociação', interest: 'Apartamento', propertyId: 'imovel-1', budget: 600000, nextAction: 'Enviar contraproposta', nextDate: addDays(1, now), notes: 'Tem financiamento pré-aprovado.', createdAt: iso(-25), updatedAt: iso(0), history: [{ at: iso(-25), text: 'Lead criado' }, { at: iso(0), text: 'Contraproposta recebida' }] },
     { id: 'lead-5', name: 'Fernanda Lima', phone: '11943210987', email: '', stage: 'Fechado', interest: 'Studio', propertyId: 'imovel-3', budget: 285000, nextAction: 'Pós-venda', nextDate: addDays(7, now), notes: 'Contrato assinado.', createdAt: iso(-40), updatedAt: iso(-3), history: [{ at: iso(-40), text: 'Lead criado' }, { at: iso(-3), text: 'Venda fechada' }] },
   ];
@@ -188,6 +198,101 @@ export function seedData(now = new Date()): CrmData {
     { id: 'tarefa-5', title: 'Enviar contraproposta', leadId: 'lead-4', type: 'Retorno', date: addDays(1, now), time: '09:00', status: 'pendente', notes: '', createdAt: iso(0), completedAt: '' },
   ];
   return { version: 1, brokerName: '', leads, tasks, properties, exemplo: true };
+}
+
+/** Próxima ação sugerida por etapa: nenhum lead aberto fica sem retorno marcado. */
+export function sugestaoProximaAcao(stage: Stage, today = todayKey()): { nextAction: string; nextDate: string } {
+  const base = parseDate(today);
+  const map: Record<Stage, [string, number]> = {
+    Novo: ['Primeiro contato', 0],
+    Contato: ['Agendar visita', 1],
+    Visita: ['Confirmar visita', 1],
+    Proposta: ['Cobrar retorno da proposta', 2],
+    'Negociação': ['Fechar pontos da negociação', 1],
+    Fechado: ['Pós-venda', 7],
+    Perdido: ['Retomar contato', 30],
+  };
+  const [nextAction, days] = map[stage];
+  return { nextAction, nextDate: addDays(days, base) };
+}
+
+export const backupAtrasado = (data: CrmData, today = todayKey(), limiteDias = 7) =>
+  !data.exemplo &&
+  (data.leads.length > 0 || data.tasks.length > 0 || data.properties.length > 0) &&
+  (!data.ultimoBackupEm || daysBetween(data.ultimoBackupEm, today) > limiteDias);
+
+export interface FilaItem {
+  key: string;
+  kind: 'tarefa' | 'lead' | 'backup';
+  refId: string;
+  priority: number;
+  badge: string;
+  title: string;
+  detail: string;
+  urgent: boolean;
+}
+
+/**
+ * Fila "Hoje" priorizada e sem duplicar o mesmo fato (tarefa do lead cobre o
+ * lead). Aprovar/Editar/Ignorar é decisão da tela; aqui só monta a fila.
+ * Item ignorado volta amanhã (filaAdiada guarda a data de retorno).
+ */
+export function buildFilaHoje(data: CrmData, today = todayKey(), opts: { incluirBackup?: boolean } = {}): FilaItem[] {
+  const itens: FilaItem[] = [];
+  const leadName = (id: string) => data.leads.find((l) => l.id === id)?.name || '';
+  const leadsComTarefa = new Set<string>();
+  data.tasks
+    .filter((t) => t.status === 'pendente' && t.date && t.date <= today)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .forEach((t) => {
+      if (t.leadId) leadsComTarefa.add(t.leadId);
+      const atrasada = t.date < today;
+      itens.push({
+        key: `tarefa-${t.id}`, kind: 'tarefa', refId: t.id,
+        priority: atrasada ? 1 : 2,
+        badge: atrasada ? 'Atrasada' : 'Hoje',
+        title: t.title,
+        detail: [t.type, leadName(t.leadId), formatDate(t.date), t.time].filter(Boolean).join(' · '),
+        urgent: atrasada,
+      });
+    });
+  data.leads.filter(isLeadOpen).forEach((l) => {
+    if (leadsComTarefa.has(l.id)) return;
+    const promessaVencida = !!l.promiseDate && l.promiseDate < today;
+    const novo = l.stage === 'Novo';
+    const vencido = isLeadOverdue(l, today);
+    const parado = isLeadStopped(l, today);
+    const semProxima = !l.nextAction.trim();
+    if (!promessaVencida && !novo && !vencido && !parado && !semProxima) return;
+    itens.push({
+      key: `lead-${l.id}`, kind: 'lead', refId: l.id,
+      priority: promessaVencida ? 1 : novo ? 2 : vencido ? 2 : 3,
+      badge: promessaVencida ? 'Promessa vencida' : novo ? 'Lead novo' : vencido ? 'Retorno vencido' : semProxima ? 'Sem próxima ação' : 'Parado',
+      title: novo ? `${l.name} aguarda o 1º contato` : `${l.name} — ${l.nextAction || 'definir próxima ação'}`,
+      detail: [
+        l.stage,
+        l.interest,
+        l.nextDate ? `retorno ${formatDate(l.nextDate)}` : '',
+        parado ? `${leadStoppedDays(l, today)}d parado` : '',
+        l.promiseText ? `${l.promiseText} (${formatDate(l.promiseDate || '')})` : '',
+        l.attempts?.length ? `${l.attempts.length} tentativa(s)` : '',
+      ].filter(Boolean).join(' · '),
+      urgent: promessaVencida || vencido,
+    });
+  });
+  if (opts.incluirBackup && backupAtrasado(data, today)) {
+    itens.push({
+      key: 'backup-atrasado', kind: 'backup', refId: '',
+      priority: 4, badge: 'Backup',
+      title: data.ultimoBackupEm ? `Backup atrasado — último em ${formatDate(data.ultimoBackupEm)}` : 'Você ainda não exportou um backup',
+      detail: 'Dados só neste aparelho, sem nuvem. Exporte para não perder a carteira.',
+      urgent: false,
+    });
+  }
+  const adiadas = data.filaAdiada || {};
+  return itens
+    .filter((it) => !(adiadas[it.key] && adiadas[it.key] > today))
+    .sort((a, b) => a.priority - b.priority);
 }
 
 export const emptyData = (): CrmData => ({ version: 1, brokerName: '', leads: [], tasks: [], properties: [], exemplo: false });
