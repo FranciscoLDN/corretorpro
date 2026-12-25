@@ -1,4 +1,4 @@
-const CACHE = 'imobpro-2026-12-23-13-fase1-hoje-v9';
+const CACHE = 'imobpro-corretor-v10-fila-unica-2026-12-25';
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['./', './index.html', './assistente-ia-demo.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'])).then(() => self.skipWaiting()));
 });

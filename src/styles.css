@@ -110,7 +110,7 @@ label{display:grid;gap:7px;font-weight:600;font-size:13px;color:var(--muted)}
 .alertbar p{margin:0}
 .actions,.form-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .bottom-nav{display:none}
-.modal-backdrop{position:fixed;inset:0;z-index:9995;background:rgba(11,31,58,.55);display:grid;place-items:end center;padding:14px}
+.modal-backdrop{position:fixed;inset:0;z-index:50;background:rgba(11,31,58,.55);display:grid;place-items:end center;padding:14px}
 .modal{background:#fff;width:min(720px,100%);max-height:92dvh;overflow:auto;border-radius:20px;padding:22px}
 .modal .card-head h2{margin-bottom:0}
 .form{display:grid;gap:15px;margin-top:16px}
@@ -152,18 +152,3 @@ ol{line-height:1.65;padding-left:22px}
 /* Padrão logo Tá ConferidoPro: Pro + check verdes */
 .tcp-pro{color:#00a85c !important;display:inline !important}
 .tcp-check{color:#17c964 !important;font-weight:900;margin-left:1px;display:inline !important}
-
-/* Fase 1: fila Hoje e atalhos */
-.atalhos{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
-.pill.red{background:var(--redbg);color:var(--red)}
-.fila-card{border:1px solid var(--line);border-left:5px solid #e08a2e;border-radius:14px;padding:14px 16px;margin-bottom:10px;background:#fff}
-.fila-card.urgente{border-left-color:var(--red)}
-.fila-top{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
-.fila-titulo{font-weight:800;flex:1;min-width:min(220px,100%)}
-.fila-detalhe{margin:6px 0 0}
-.fila-acts .mini{padding:9px 13px;font-size:13px}
-.mini.aprovar{background:var(--green);color:#fff}
-.mini.ignorar{background:#fff;border:1px solid var(--line);color:var(--muted)}
-.fila-mais{margin-top:6px}
-.fila-mais summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13.5px;padding:6px 0}
-@media(max-width:760px){.fila-acts .mini{flex:1;text-align:center;justify-content:center}}
