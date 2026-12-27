@@ -1,9 +1,9 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CrmData, Lead, PropertyItem, STAGES, Stage, Task, TaskType,
-  addDays, buildReport, commissionForLead, emptyData, formatDate, isLeadOpen,
-  filaHoje, isLeadOverdue, isLeadStopped, isSeedOnlyData, isTaskOverdue, isTaskToday, leadStoppedDays,
-  money, removeSeedData, seedData, todayKey, uid, validateBackup, whatsappUrl,
+  addDays, buildReport, buildTodayActions, commissionForLead, emptyData, formatDate, isLeadOpen,
+  isLeadOverdue, isLeadStopped, isTaskOverdue, isTaskToday, leadStoppedDays,
+  money, refreshSeedDates, removeSeedData, seedData, todayKey, uid, validateBackup, whatsappUrl,
 } from './lib';
 
 type Tab = 'hoje' | 'leads' | 'agenda' | 'imoveis' | 'relatorio' | 'backup';
@@ -17,10 +17,10 @@ function loadData(): CrmData {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return seedData();
     const loaded = validateBackup(JSON.parse(raw));
-    // aparelho de antes do aviso: só marca como exemplo se ainda forem
-    // apenas os registros iniciais, sem nenhum dado próprio cadastrado
-    if (loaded.exemplo === undefined && isSeedOnlyData(loaded)) return { ...loaded, exemplo: true };
-    return loaded;
+    // exemplos intactos ganham datas relativas a hoje (não envelhecem);
+    // aparelho de antes do aviso só é marcado exemplo se ainda forem apenas
+    // os registros iniciais. Dado próprio/editado nunca é tocado.
+    return refreshSeedDates(loaded);
   } catch {
     return seedData();
   }
@@ -67,11 +67,9 @@ export default function App() {
   const stoppedLeads = data.leads.filter((l) => isLeadStopped(l, today));
   const noNext = data.leads.filter((l) => isLeadOpen(l) && !l.nextAction.trim());
   const report = useMemo(() => buildReport(data, reportDays, today), [data, reportDays, today]);
-  // Fila única de hoje (correção auditoria 25/12/2026): tarefas atrasadas/de
-  // hoje + lead atrasado que ainda não tem tarefa pendente. Lead com tarefa
-  // conta uma vez só — selo, fila e IA mostram o mesmo número.
-  const leadsAtrasadosSemTarefa = filaHoje(data, today).leadsSemTarefa;
-  const alertCount = filaHoje(data, today).total;
+  // fonte única: selo Hoje, botão/resumo da IA e ações contam o mesmo
+  const pendencias = buildTodayActions(data, today);
+  const alertCount = pendencias.length;
 
   useEffect(() => {
     if (DEMONSTRACAO || data.exemplo) return; // não notificar pendência de dado de exemplo
@@ -79,11 +77,11 @@ export default function App() {
     const key = `corretorpro-notified-${today}`;
     if (localStorage.getItem(key)) return;
     localStorage.setItem(key, '1');
-    const body = `${overdueTasks.length} tarefa(s) atrasada(s) e ${todayTasks.length} para hoje.`;
+    const body = `${alertCount} pendência(s) para hoje. Comece por: ${pendencias[0]?.texto || ''}`;
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready.then((reg) => reg.showNotification('ImobPro: pendências de hoje', { body, icon: './icon-192.png' })).catch(() => new Notification('ImobPro', { body }));
     } else new Notification('ImobPro', { body });
-  }, [alertCount, overdueTasks.length, todayTasks.length, today, data.exemplo]);
+  }, [alertCount, pendencias, today, data.exemplo]);
 
   const leadName = (id: string) => data.leads.find((l) => l.id === id)?.name || 'Sem lead';
   const propertyTitle = (id: string) => data.properties.find((p) => p.id === id)?.title || '';
@@ -163,22 +161,24 @@ export default function App() {
   ];
 
   const iaNorm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const iaAcoes = [
-    ...[...overdueTasks, ...todayTasks].slice(0, 3).map((task) => ({
-      id: `tarefa-${task.id}`,
-      texto: `${task.title} — ${leadName(task.leadId)} · ${formatDate(task.date)}`,
+  const iaAcoes = pendencias.map((a) => {
+    const lead = data.leads.find((l) => l.id === a.leadId);
+    return {
+      id: a.id,
+      texto: a.texto,
       botao: 'Executar (modelo)',
-      feito: 'Tarefa remarcada para amanhã no modelo.',
-      executar: () => saveTask({ ...task, date: addDays(1), status: 'pendente' }),
-    })),
-    ...stoppedLeads.slice(0, 2).map((lead) => ({
-      id: `lead-${lead.id}`,
-      texto: `${lead.name} está parado há ${leadStoppedDays(lead, today)} dias — ${lead.nextAction || 'definir próxima ação'}`,
-      botao: 'Executar (modelo)',
-      feito: 'Retorno criado para amanhã no modelo.',
-      executar: () => saveTask({ ...newTask(lead.id), title: lead.nextAction || 'Retomar contato', date: addDays(1) }),
-    })),
-  ].slice(0, 4);
+      feito: a.taskId ? 'Tarefa remarcada para amanhã no modelo.' : 'Retorno criado para amanhã no modelo.',
+      executar: () => setData((d) => ({
+        ...d,
+        tasks: a.taskId
+          ? d.tasks.map((t) => (t.id === a.taskId ? { ...t, date: addDays(1), status: 'pendente' as const } : t))
+          : [...d.tasks, { ...newTask(a.leadId), title: lead?.nextAction || 'Retomar contato', date: addDays(1) }],
+        leads: a.leadId
+          ? d.leads.map((l) => (l.id === a.leadId ? { ...l, nextDate: l.nextDate && l.nextDate <= today ? addDays(1) : l.nextDate, updatedAt: new Date().toISOString() } : l))
+          : d.leads,
+      })),
+    };
+  });
   function iaResposta() {
     const q = iaNorm(iaPergunta);
     if (!q.trim()) return '';
@@ -193,7 +193,7 @@ export default function App() {
     if (/data|dia e hoje|que dia/.test(q)) return `Hoje é ${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`;
     return 'Nesta demonstração, respondo com os dados de exemplo da sua carteira. No plano individual pago, a Analisar IA PRO responde também sobre mercado imobiliário, taxas com fonte e data, rotas, textos, contas e curiosidades — sem inventar dado da sua carteira.';
   }
-  const iaPrimeiroLead = [...overdueLeads, ...stoppedLeads][0] || data.leads.find((l) => isLeadOpen(l));
+  const iaPrimeiroLead = data.leads.find((l) => l.id === pendencias[0]?.leadId) || data.leads.find((l) => isLeadOpen(l));
   const iaTextoFinal = iaPrimeiroLead ? `Olá ${iaPrimeiroLead.name.split(' ')[0]}, tudo bem? Passando para retomarmos a conversa sobre ${iaPrimeiroLead.interest || 'o imóvel que você procura'}. Posso te mostrar as opções que separei?` : '';
 
   return (
@@ -237,7 +237,7 @@ export default function App() {
         </div>
       )}
       {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Fechar">×</button></div>}
-      {alertCount > 0 && tab !== 'hoje' && <button className="alert-strip" onClick={() => setTab('hoje')}>⚠ {alertCount} pendência(s) na fila de hoje · ver pendências</button>}
+      {alertCount > 0 && tab !== 'hoje' && <button className="alert-strip" onClick={() => setTab('hoje')}>⚠ {alertCount} pendência(s) para hoje · ver pendências</button>}
 
       <main>
         {tab === 'hoje' && (
@@ -252,23 +252,12 @@ export default function App() {
             <div className="grid two">
               <div className="card">
                 <div className="card-head"><h2>Agenda de hoje</h2><button onClick={() => setEditingTask(newTask())}>+ Tarefa</button></div>
-                {alertCount === 0 && <p className="empty">Nada atrasado ou vencendo hoje. Bom trabalho.</p>}
+                {[...overdueTasks, ...todayTasks].length === 0 && <p className="empty">Nada atrasado ou vencendo hoje. Bom trabalho.</p>}
                 {[...overdueTasks, ...todayTasks].map((task) => <TaskRow key={task.id} task={task} leadName={leadName(task.leadId)} today={today} onToggle={() => toggleTask(task)} onEdit={() => setEditingTask(task)} onDelete={() => deleteTask(task.id)} />)}
-                {leadsAtrasadosSemTarefa.map((lead) => (
-                  <div className="attention" key={`lead-${lead.id}`}>
-                    <div className="attention-main"><span><strong>{lead.nextAction || 'Retornar'} — {lead.name}</strong><small>retorno atrasado · {formatDate(lead.nextDate)}</small></span>
-                    <b>Atrasado</b></div>
-                    <div className="acts">
-                      {lead.phone && <a className="mini wa" href={whatsappUrl(lead, data.brokerName)} target="_blank" rel="noreferrer">WhatsApp</a>}
-                      <button className="mini" onClick={() => setEditingTask(newTask(lead.id))}>Agendar</button>
-                      <button className="mini" onClick={() => setEditingLead(lead)}>Editar</button>
-                    </div>
-                  </div>
-                ))}
               </div>
               <div className="card">
                 <div className="card-head"><h2>Leads que pedem atenção</h2><button onClick={() => setTab('leads')}>Ver todos</button></div>
-                {[...overdueLeads, ...stoppedLeads.filter((l) => !overdueLeads.includes(l)), ...noNext].slice(0, 8).map((lead) => (
+                {[...new Map([...overdueLeads, ...stoppedLeads, ...noNext].map((l) => [l.id, l])).values()].slice(0, 8).map((lead) => (
                   <div className="attention" key={lead.id}>
                     <div className="attention-main"><span><strong>{lead.name}</strong><small>{lead.stage} · {lead.nextAction || 'sem próxima ação'} · {formatDate(lead.nextDate)}</small></span>
                     <b>{isLeadOverdue(lead, today) ? 'Atrasado' : `${leadStoppedDays(lead, today)}d parado`}</b></div>

@@ -192,13 +192,109 @@ export function seedData(now = new Date()): CrmData {
 
 export const emptyData = (): CrmData => ({ version: 1, brokerName: '', leads: [], tasks: [], properties: [], exemplo: false });
 
-/** Fila única de hoje: tarefas atrasadas/de hoje + lead atrasado sem tarefa
- *  pendente. Lead que já tem tarefa conta uma vez só (selo = fila = IA). */
-export function filaHoje(data: CrmData, today = todayKey()) {
-  const tarefas = data.tasks.filter((t) => isTaskOverdue(t, today) || isTaskToday(t, today));
-  const leadsSemTarefa = data.leads.filter(
-    (l) => isLeadOverdue(l, today)
-      && !data.tasks.some((t) => t.leadId === l.id && t.status === 'pendente' && t.date <= today),
-  );
-  return { tarefas, leadsSemTarefa, total: tarefas.length + leadsSemTarefa.length };
+/**
+ * Fonte única das pendências de hoje (selo Hoje, botão/resumo da IA modelo e
+ * lista "O que fazer agora" derivam daqui, então a contagem é sempre igual
+ * ao número de ações). Um cliente aparece uma vez só: retorno atrasado,
+ * retorno vencido e "parado há X dias" do mesmo lead viram uma ação única,
+ * com a informação mais urgente na frente e o resto no mesmo texto.
+ */
+export interface TodayAction {
+  id: string;
+  leadId: string;
+  /** tarefa principal a remarcar ao executar; '' quando é só o lead */
+  taskId: string;
+  texto: string;
+  /** 0 = atrasado, 1 = para hoje, 2 = só parado */
+  urgencia: 0 | 1 | 2;
+  diasAtraso: number;
+}
+
+export function buildTodayActions(data: CrmData, today = todayKey()): TodayAction[] {
+  const dueTasks = data.tasks.filter((t) => isTaskOverdue(t, today) || isTaskToday(t, today));
+  const actions: TodayAction[] = [];
+
+  for (const lead of data.leads) {
+    const tasks = dueTasks.filter((t) => t.leadId === lead.id)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+    const overdue = isLeadOverdue(lead, today);
+    const stopped = isLeadStopped(lead, today);
+    if (tasks.length === 0 && !overdue && !stopped) continue;
+    const task = tasks[0];
+    const parado = stopped ? ` · parado há ${leadStoppedDays(lead, today)} dias` : '';
+    let texto: string;
+    if (task) {
+      texto = `${task.title} — ${lead.name} · ${formatDate(task.date)}`;
+      if (overdue && lead.nextDate !== task.date) texto += ` · retorno previsto ${formatDate(lead.nextDate)}`;
+      if (tasks.length > 1) texto += ` · +${tasks.length - 1} tarefa(s) deste cliente`;
+      texto += parado;
+    } else if (overdue) {
+      texto = `${lead.nextAction || 'Retorno'} — ${lead.name} · previsto ${formatDate(lead.nextDate)}${parado}`;
+    } else {
+      texto = `${lead.name} está parado há ${leadStoppedDays(lead, today)} dias — ${lead.nextAction || 'definir próxima ação'}`;
+    }
+    const datasAtrasadas = [task?.date, overdue ? lead.nextDate : ''].filter((d) => d && d < today) as string[];
+    actions.push({
+      id: `lead-${lead.id}`,
+      leadId: lead.id,
+      taskId: task?.id || '',
+      texto,
+      urgencia: datasAtrasadas.length > 0 ? 0 : task ? 1 : 2,
+      diasAtraso: datasAtrasadas.length > 0 ? Math.max(...datasAtrasadas.map((d) => daysBetween(d, today))) : 0,
+    });
+  }
+
+  // tarefas vencidas/de hoje sem lead (ou de lead excluído) continuam ações próprias
+  for (const task of dueTasks) {
+    if (task.leadId && data.leads.some((l) => l.id === task.leadId)) continue;
+    actions.push({
+      id: `tarefa-${task.id}`,
+      leadId: '',
+      taskId: task.id,
+      texto: `${task.title} · ${formatDate(task.date)}`,
+      urgencia: task.date < today ? 0 : 1,
+      diasAtraso: task.date < today ? daysBetween(task.date, today) : 0,
+    });
+  }
+
+  return actions.sort((a, b) => a.urgencia - b.urgencia || b.diasAtraso - a.diasAtraso || a.texto.localeCompare(b.texto));
+}
+
+const DATE_FIELDS: Record<string, string[]> = {
+  lead: ['nextDate', 'createdAt', 'updatedAt', 'history'],
+  task: ['date', 'createdAt', 'completedAt'],
+  property: ['createdAt'],
+};
+
+/** true quando o registro é o exemplo intacto (só as datas podem diferir). */
+function isUntouchedSeed(record: object, template: object, kind: keyof typeof DATE_FIELDS): boolean {
+  const strip = (r: object) => Object.fromEntries(Object.entries(r).filter(([k]) => !DATE_FIELDS[kind].includes(k)));
+  return JSON.stringify(strip(record)) === JSON.stringify(strip(template));
+}
+
+/**
+ * Exemplos do gratuito não envelhecem: ao abrir, registro de exemplo intacto
+ * ganha datas relativas a hoje (mesmos deslocamentos da semente nova).
+ * Nunca toca dado do usuário: registro editado/concluído difere do modelo e
+ * fica como está; dado próprio (id fora da semente) nunca é alterado; com
+ * `exemplo: false` nada muda. Nada é apagado.
+ */
+export function refreshSeedDates(data: CrmData, now = new Date()): CrmData {
+  if (data.exemplo === false) return data;
+  if (data.exemplo === undefined && !isSeedOnlyData(data)) return data;
+  const fresh = seedData(now);
+  const refresh = <T extends { id: string }>(records: T[], templates: T[], kind: keyof typeof DATE_FIELDS): T[] =>
+    records.map((record) => {
+      const template = templates.find((t) => t.id === record.id);
+      if (!template || !isUntouchedSeed(record, template, kind)) return record;
+      const dates = Object.fromEntries(DATE_FIELDS[kind].map((f) => [f, (template as Record<string, unknown>)[f]]));
+      return { ...record, ...dates };
+    });
+  return {
+    ...data,
+    exemplo: true,
+    leads: refresh(data.leads, fresh.leads, 'lead'),
+    tasks: refresh(data.tasks, fresh.tasks, 'task'),
+    properties: refresh(data.properties, fresh.properties, 'property'),
+  };
 }

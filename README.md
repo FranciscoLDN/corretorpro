@@ -56,3 +56,8 @@ npm run build
 - Cache `imobpro-2026-12-21-09-demonstracao-sem-senha`.
 - Analisar IA PRO de modelo somente na demonstração: botão flutuante, focos, pergunta opcional respondida com dados de exemplo, prioridades, Executar no modelo, texto pronto/WhatsApp manual e selo de demonstração. Não aparece na ferramenta gratuita.
 - Cache `imobpro-2026-12-21-10-demonstracao-ia-modelo`.
+
+## Auditoria 2026-12-27 — v11 (pacote local, aguardando fotos/aprovação para publicar)
+- Achado 3: fonte única de pendências (`buildTodayActions`): selo Hoje, botão/resumo da IA modelo e "O que fazer agora" contam o mesmo; um cliente aparece uma vez (retorno + parado no mesmo texto). Demo: 3 alertas = 3 ações.
+- Achado 7: exemplos do gratuito não envelhecem — ao abrir, exemplo intacto ganha datas relativas a hoje; dado próprio ou exemplo editado/concluído nunca é tocado, nada é apagado.
+- Cache `imobpro-2026-12-27-13-auditoria-ia-datas-v11`, marcador oculto `versao=v11`.
