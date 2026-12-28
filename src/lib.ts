@@ -99,7 +99,14 @@ export const parseDate = (key: string) => new Date(`${key}T12:00:00`);
 export const daysBetween = (fromKey: string, toKey = todayKey()) =>
   Math.round((parseDate(toKey).getTime() - parseDate(fromKey).getTime()) / 86400000);
 export const formatDate = (key: string) => (key ? parseDate(key).toLocaleDateString('pt-BR') : 'Sem data');
-export const money = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+/** Moeda pt-BR com espaço comum: "R$ 1.250,00" (o Intl usa espaço
+ * inquebrável, que some em cópia/extração e vira "R$1.250,00"). */
+export const money = (v: number) =>
+  (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/[\u00a0\u202f]/g, ' ');
+/** Data por extenso em pt-BR: dia da semana e mês minúsculos
+ * ("segunda-feira, 28 de dezembro de 2026"), sem capitalizar cada palavra. */
+export const dataPorExtenso = (d = new Date()) =>
+  d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toLowerCase();
 export const onlyDigits = (v: string) => v.replace(/\D/g, '');
 
 export function whatsappUrl(lead: Pick<Lead, 'name' | 'phone' | 'stage' | 'interest'>, brokerName = '') {

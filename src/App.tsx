@@ -3,7 +3,7 @@ import {
   CrmData, Lead, PropertyItem, STAGES, Stage, Task, TaskType,
   addDays, buildReport, buildTodayActions, commissionForLead, emptyData, formatDate, isLeadOpen,
   isLeadOverdue, isLeadStopped, isTaskOverdue, isTaskToday, leadStoppedDays,
-  money, refreshSeedDates, removeSeedData, seedData, todayKey, uid, validateBackup, whatsappUrl,
+  dataPorExtenso, money, refreshSeedDates, removeSeedData, seedData, todayKey, uid, validateBackup, whatsappUrl,
 } from './lib';
 
 type Tab = 'hoje' | 'leads' | 'agenda' | 'imoveis' | 'relatorio' | 'backup';
@@ -182,6 +182,7 @@ export default function App() {
   function iaResposta() {
     const q = iaNorm(iaPergunta);
     if (!q.trim()) return '';
+    if (/que dia|data de hoje|dia e hoje/.test(q)) return `Hoje é ${dataPorExtenso()}.`;
     const lead = data.leads.find((l) => q.includes(iaNorm(l.name)) || q.includes(iaNorm(l.name.split(' ')[0])));
     if (lead) return `${lead.name} está em ${lead.stage}, procura ${lead.interest || 'imóvel'} com orçamento de ${money(lead.budget)}. Próxima ação: ${lead.nextAction || 'definir retorno'} em ${formatDate(lead.nextDate)}.`;
     if (/comiss|meta|receb/.test(q)) return `No modelo, a comissão prevista é ${money(report.commissionForecast)} e a fechada é ${money(report.commissionClosed)}.`;
@@ -190,7 +191,6 @@ export default function App() {
       return first ? `Comece por: ${first.texto}.` : 'Não há pendência vencida ou para hoje nos dados de exemplo.';
     }
     if (/imovel|apartamento|casa/.test(q)) return `O modelo tem ${data.properties.length} imóveis cadastrados. ${data.properties[0] ? `O primeiro é ${data.properties[0].title}, por ${money(data.properties[0].price)}.` : ''}`;
-    if (/data|dia e hoje|que dia/.test(q)) return `Hoje é ${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`;
     return 'Nesta demonstração, respondo com os dados de exemplo da sua carteira. No plano individual pago, a Analisar IA PRO responde também sobre mercado imobiliário, taxas com fonte e data, rotas, textos, contas e curiosidades — sem inventar dado da sua carteira.';
   }
   const iaPrimeiroLead = data.leads.find((l) => l.id === pendencias[0]?.leadId) || data.leads.find((l) => isLeadOpen(l));
@@ -279,7 +279,7 @@ export default function App() {
             <div className="section-head"><div><h1>Leads</h1><p className="subtitle">Funil do primeiro contato ao fechamento.</p></div><button className="primary" onClick={() => setEditingLead(newLead())}>+ Novo lead</button></div>
             <div className="filters">
               <input placeholder="Buscar nome, telefone, interesse ou imóvel" value={leadSearch} onChange={(e) => setLeadSearch(e.target.value)} />
-              {(['todos', 'abertos', 'atrasados', 'parados'] as const).map((f) => <button key={f} className={leadFilter === f ? 'chip active' : 'chip'} onClick={() => setLeadFilter(f)}>{f}</button>)}
+              {(['todos', 'abertos', 'atrasados', 'parados'] as const).map((f) => <button key={f} className={leadFilter === f ? 'chip active' : 'chip'} onClick={() => setLeadFilter(f)}>{f[0].toUpperCase() + f.slice(1)}</button>)}
             </div>
             <div className="kanban">
               {STAGES.map((stage) => (
@@ -351,7 +351,7 @@ export default function App() {
             <div className="kpis">
               <div className="kpi kpi-green"><span>Resolvidas</span><strong>{report.resolved.length}</strong><small>tarefas no período</small></div>
               <div className="kpi kpi-amber"><span>Pendentes</span><strong>{report.pending.length}</strong><small>{report.overdue.length} atrasada(s)</small></div>
-              <div className="kpi kpi-blue"><span>Conversão</span><strong>{report.conversion.toFixed(1)}%</strong><small>{report.closed.length} fechado(s)</small></div>
+              <div className="kpi kpi-blue"><span>Conversão</span><strong>{report.conversion.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</strong><small>{report.closed.length} fechado(s)</small></div>
               <div className="kpi kpi-green"><span>Comissão fechada</span><strong>{money(report.commissionClosed)}</strong><small>prevista {money(report.commissionForecast)}</small></div>
             </div>
             <div className="grid two">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReport, commissionForLead, emptyData, isLeadStopped, isSeedOnlyData, isTaskOverdue, removeSeedData, seedData, validateBackup, whatsappUrl } from './lib';
+import { buildReport, commissionForLead, dataPorExtenso, money, emptyData, isLeadStopped, isSeedOnlyData, isTaskOverdue, removeSeedData, seedData, validateBackup, whatsappUrl } from './lib';
 
 const now = new Date(2026, 11, 14, 10);
 const data = seedData(now);
@@ -120,5 +120,15 @@ describe('exemplos do gratuito não envelhecem (auditoria 27/12, achado 7)', () 
     const legadoSoExemplo = refreshSeedDates({ ...velho, exemplo: undefined }, hoje);
     expect(legadoSoExemplo.exemplo).toBe(true);
     expect(legadoSoExemplo.tasks[0].date).toBe('2026-12-25');
+  });
+});
+
+describe('formatação pt-BR', () => {
+  it('moeda com espaço comum depois de R$', () => {
+    expect(money(1250)).toBe('R$ 1.250,00');
+    expect(money(1250)).not.toContain('\u00a0');
+  });
+  it('data por extenso com dia e mês minúsculos', () => {
+    expect(dataPorExtenso(new Date(2026, 11, 28))).toBe('segunda-feira, 28 de dezembro de 2026');
   });
 });
