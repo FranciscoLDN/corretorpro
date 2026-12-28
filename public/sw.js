@@ -1,4 +1,4 @@
-const CACHE = 'imobpro-2026-12-28-14-menu-formatacao-v12';
+const CACHE = 'imobpro-2026-12-28-15-botao-ia-compacto-v13';
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['./', './index.html', './assistente-ia-demo.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'])).then(() => self.skipWaiting()));
 });

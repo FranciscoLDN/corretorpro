@@ -61,3 +61,9 @@ npm run build
 - Achado 3: fonte única de pendências (`buildTodayActions`): selo Hoje, botão/resumo da IA modelo e "O que fazer agora" contam o mesmo; um cliente aparece uma vez (retorno + parado no mesmo texto). Demo: 3 alertas = 3 ações.
 - Achado 7: exemplos do gratuito não envelhecem — ao abrir, exemplo intacto ganha datas relativas a hoje; dado próprio ou exemplo editado/concluído nunca é tocado, nada é apagado.
 - Cache `imobpro-2026-12-27-13-auditoria-ia-datas-v11`, marcador oculto `versao=v11`.
+
+## Botão IA compacto 2026-12-28 — v13 (pacote local, aguardando fotos/aprovação para publicar)
+- Print do Francisco: botão largo "Analisar IA PRO 3" cobria WhatsApp/Salvar lead no modal de edição. Agora o botão flutuante é igual ao ContemplaPro ativo: ícone + **IA** + selo de pendências (nome completo continua no painel e no aria-label).
+- Com modal/formulário aberto (lead, tarefa, imóvel ou o próprio painel IA) o botão recua/esconde e reaparece ao fechar — nunca cobre os botões do formulário. Trava dupla: classe do React (`modalAberto`) + `body:has(.modal-backdrop)` no CSS.
+- IA modelo continua só na demonstração; ferramenta gratuita sem IA.
+- Cache `imobpro-2026-12-28-15-botao-ia-compacto-v13`, marcador oculto `versao=v13`.

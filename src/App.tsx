@@ -195,6 +195,10 @@ export default function App() {
   }
   const iaPrimeiroLead = data.leads.find((l) => l.id === pendencias[0]?.leadId) || data.leads.find((l) => isLeadOpen(l));
   const iaTextoFinal = iaPrimeiroLead ? `Olá ${iaPrimeiroLead.name.split(' ')[0]}, tudo bem? Passando para retomarmos a conversa sobre ${iaPrimeiroLead.interest || 'o imóvel que você procura'}. Posso te mostrar as opções que separei?` : '';
+  // Botão IA compacto (igual ao ContemplaPro ativo: ícone + "IA" + selo)
+  // recua com qualquer modal/formulário aberto — nunca cobre WhatsApp,
+  // Salvar lead etc. — e reaparece ao fechar.
+  const modalAberto = Boolean(editingLead || editingTask || editingProperty || iaAberta);
 
   return (
     <div className="app">
@@ -387,8 +391,8 @@ export default function App() {
       </div>
 
       {DEMONSTRACAO && (
-        <button type="button" className="tcp-ia-botao" aria-label="Abrir Analisar IA PRO de demonstração" onClick={() => setIaAberta(true)}>
-          <span className="tcp-ia-spark">✦</span> Analisar IA PRO{alertCount > 0 && <span className="tcp-ia-badge">{alertCount}</span>}
+        <button type="button" className={modalAberto ? 'tcp-ia-botao tcp-ia-botao-recuado' : 'tcp-ia-botao'} aria-label="Abrir Analisar IA PRO de demonstração" aria-hidden={modalAberto || undefined} tabIndex={modalAberto ? -1 : undefined} onClick={() => setIaAberta(true)}>
+          <IconeIa /> IA{alertCount > 0 && <span className="tcp-ia-badge">{alertCount}</span>}
         </button>
       )}
       {DEMONSTRACAO && iaAberta && (
@@ -458,6 +462,17 @@ export default function App() {
       {editingTask && <TaskForm task={editingTask} leads={data.leads} onClose={() => setEditingTask(null)} onSave={saveTask} onDelete={deleteTask} />}
       {editingProperty && <PropertyForm property={editingProperty} onClose={() => setEditingProperty(null)} onSave={saveProperty} onDelete={deleteProperty} />}
     </div>
+  );
+}
+
+// Mesmo ícone do botão IA ativo do ContemplaPro.
+function IconeIa() {
+  return (
+    <svg width={20} height={20} viewBox="0 0 24 24" fill="#1CC75C" aria-hidden="true" focusable="false" style={{ flexShrink: 0, verticalAlign: '-3px' }}>
+      <path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9L12 2z" />
+      <path d="M19 14.5l.9 2.6 2.6.9-2.6.9L19 21.5l-.9-2.6-2.6-.9 2.6-.9L19 14.5z" opacity="0.75" />
+      <path d="M5 15.5l.7 2 2 .7-2 .7L5 21l-.7-2.1-2-.7 2-.7L5 15.5z" opacity="0.55" />
+    </svg>
   );
 }
 
